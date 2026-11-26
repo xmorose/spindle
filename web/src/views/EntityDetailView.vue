@@ -42,7 +42,8 @@ async function load() {
 }
 watch([id, params, user], load, { immediate: true });
 
-const coverId = computed(() => data.value?.coverArt ?? data.value?.id ?? null);
+// artist pages prefer the artist image from Navidrome over the cover of their most-played track
+const coverId = computed(() => data.value?.image ?? data.value?.coverArt ?? data.value?.id ?? null);
 useCoverAccent(() => coverId.value);
 
 const player = usePlayerStore();
