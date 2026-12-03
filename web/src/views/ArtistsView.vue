@@ -13,7 +13,7 @@ const res = useRangedResource((p) => api.topArtists({ ...p, limit: 200 }));
 const q = ref("");
 const items = computed<CoverItem[]>(() =>
   (res.data.value ?? []).map((a) => ({
-    id: a.artistId, title: cleanArtist(a.name), value: `${formatNumber(a.plays)} ${a.plays === 1 ? "play" : "plays"}`, coverId: a.coverArt, to: `/artists/${a.artistId}`,
+    id: a.artistId, title: cleanArtist(a.name), value: `${formatNumber(a.plays)} ${a.plays === 1 ? "play" : "plays"}`, coverId: a.image ?? a.coverArt, to: `/artists/${a.artistId}`,
   })),
 );
 const filtered = computed(() => {
@@ -22,7 +22,7 @@ const filtered = computed(() => {
 });
 const firstLoad = computed(() => res.loading.value && res.data.value === null);
 const { playArtist, busyId } = usePlayEntity();
-useCoverAccent(() => res.data.value?.[0]?.coverArt ?? null);
+useCoverAccent(() => res.data.value?.[0]?.image ?? res.data.value?.[0]?.coverArt ?? null);
 </script>
 
 <template>

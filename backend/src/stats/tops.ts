@@ -3,7 +3,7 @@ import type { ArtistRef } from "../db/navidrome-db.js";
 
 export type Sort = "plays" | "time";
 
-export interface ArtistTop { artistId: string; name: string; plays: number; seconds: number; coverArt: string | null; }
+export interface ArtistTop { artistId: string; name: string; plays: number; seconds: number; coverArt: string | null; image?: string | null; }
 export interface AlbumTop { albumId: string; name: string; artist: string; artistId: string; plays: number; seconds: number; }
 export interface TrackTop { id: string; title: string; artist: string; artistId: string; artists: ArtistRef[]; album: string; plays: number; seconds: number; hasCoverArt: boolean; }
 export interface GenreTop { genre: string; plays: number; seconds: number; }

@@ -18,6 +18,7 @@ export async function bootApp(env?: Record<string, string | undefined>): Promise
     cfg.navidromeDbPath === ":memory:"
       ? NavidromeReader.empty()
       : new NavidromeReader(cfg.navidromeDbPath);
+  reader.artistImages = cfg.artistImages;
 
   if (reader.idsMigrated()) {
     const backupPath = cfg.statsDbPath === ":memory:" ? null : `${cfg.statsDbPath}.pre-id-migration.bak`;
