@@ -39,7 +39,7 @@ const BUCKET_DEG = 360 / HUE_BUCKETS;
 
 interface Bucket { weight: number; l: number; c: number; h: number; }
 
-export function paletteFromImage(img: ImageDataLike, count = 3): string[] {
+export function pickPalette(img: ImageDataLike, count = 3): Oklch[] {
   const buckets: Bucket[] = Array.from({ length: HUE_BUCKETS }, () => ({ weight: 0, l: 0, c: 0, h: 0 }));
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
@@ -71,10 +71,11 @@ export function paletteFromImage(img: ImageDataLike, count = 3): string[] {
     picked.push({ l: seed.l, c: seed.c, h: (seed.h + picked.length * 32) % 360 });
   }
 
-  return picked.map((p) => {
-    const a = clampAccent(p);
-    return `oklch(${round(a.l)} ${round(a.c)} ${round(a.h, 1)})`;
-  });
+  return picked.map(clampAccent);
+}
+
+export function paletteFromImage(img: ImageDataLike, count = 3): string[] {
+  return pickPalette(img, count).map((a) => `oklch(${round(a.l)} ${round(a.c)} ${round(a.h, 1)})`);
 }
 
 export function applyPalette(el: HTMLElement, palette: string[]): void {

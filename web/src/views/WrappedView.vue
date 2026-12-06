@@ -8,7 +8,7 @@ import { usePlayerStore } from "@/stores/player";
 import { useCoverAccent } from "@/composables/useCoverAccent";
 import { formatNumber, formatDuration, cleanArtist, NO_VALUE } from "@/lib/format";
 import { hourlyFromHeatmap, peakHour } from "@/lib/stats";
-import { renderWrappedCard, downloadCard } from "@/lib/wrapped-card";
+import { renderWrappedCard, downloadCard, cardObjectUrl, type CardFormat, type WrappedCardData } from "@/lib/wrapped-card";
 import type { Totals, ArtistTop, TrackTop, GenreTop, TimePoint, Session, EntityDetail } from "@/api/types";
 import CoverArt from "@/components/CoverArt.vue";
 import CoverBackdrop from "@/components/CoverBackdrop.vue";
@@ -49,18 +49,18 @@ const mosaic = ref<string[]>([]);
 const bigDayCovers = ref<string[]>([]);
 const details = ref<Record<string, EntityDetail>>({});
 const loading = ref(true);
-const card = ref<HTMLCanvasElement | null>(null);
-const cardUrl = ref("");
+const cards = ref<Partial<Record<CardFormat, { canvas: HTMLCanvasElement; url: string }>>>({});
+const cardFormat = ref<CardFormat>("feed");
 const rendering = ref(false);
+let cardGen = -1;
+let cardJob: Promise<void> = Promise.resolve();
 const { user } = storeToRefs(useUserStore());
 
 let loadGen = 0;
 async function load() {
   const gen = ++loadGen;
   loading.value = true;
-  card.value = null;
-  cardUrl.value = "";
-  rendering.value = false;
+  dropCards();
   const p = P.value;
   const monthRanges = Array.from({ length: curMonth.value + 1 }, (_, m) => ({
     from: gridStart(year.value, m),
@@ -88,7 +88,7 @@ async function load() {
   void loadBiggestDayArt();
   void loadArtistDetails();
   void nextTick(observeChapters);
-  void makeCard();
+  void makeCards();
 }
 
 async function loadArtistDetails() {
@@ -282,6 +282,7 @@ onMounted(() => {
   if (!loading.value) void nextTick(observeChapters);
 });
 onBeforeUnmount(() => {
+  dropCards();
   observer?.disconnect();
   if (parallaxRaf) cancelAnimationFrame(parallaxRaf);
   closeYears();
@@ -346,38 +347,68 @@ function playYear() {
   );
 }
 
-let cardGen = -1;
-async function makeCard() {
-  if (card.value || cardGen === loadGen || !totals.value) return;
+const CARD_FORMATS: { id: CardFormat; label: string; ratio: string }[] = [
+  { id: "feed", label: "Post", ratio: "4:5" },
+  { id: "story", label: "Story", ratio: "9:16" },
+];
+function dropCards() {
+  for (const c of Object.values(cards.value)) if (c) URL.revokeObjectURL(c.url);
+  cards.value = {};
+  cardGen = -1;
+  rendering.value = false;
+}
+function cardData(): WrappedCardData | null {
+  const t = totals.value;
+  if (!t) return null;
+  const art = topArtist.value;
+  const artImage = art?.image ?? art?.coverArt ?? null;
+  const loud = loudestMonth.value;
+  return {
+    year: year.value,
+    plays: t.plays,
+    seconds: t.seconds,
+    distinctArtists: t.distinctArtists,
+    topArtist: art ? cleanArtist(art.name) : NO_VALUE,
+    artistImage: artImage ? coverUrl(artImage, 300) : null,
+    paletteCover: heroCover.value ? coverUrl(heroCover.value, 64) : null,
+    wall: mosaic.value.map((id) => coverUrl(id, 300)),
+    tracks: tracks.value.map((tr) => ({ title: tr.title, artist: cleanArtist(tr.artist), plays: tr.plays, cover: tr.hasCoverArt ? coverUrl(tr.id, 160) : null })),
+    genre: topGenre.value,
+    hourly: hourly.value,
+    peakHour: peak.value,
+    peakDay: biggestDay.value?.label ?? null,
+    loudestMonth: loud && monthPlays.value.filter((v) => v > 0).length > 1 ? { month: loud.name, artist: cleanArtist(loud.artist.name) } : null,
+    longest: longestLabel.value ? { duration: longestLabel.value.dur, date: longestLabel.value.date } : null,
+  };
+}
+function makeCards(): Promise<void> {
+  const data = cardData();
+  if (cardGen === loadGen || !data) return cardJob;
   const gen = loadGen;
   cardGen = gen;
   rendering.value = true;
-  try {
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "oklch(0.79 0.15 55)";
-    const cover = topArtist.value?.coverArt ?? (topTrack.value?.hasCoverArt ? topTrack.value.id : null);
-    const rendered = await renderWrappedCard({
-      year: year.value,
-      plays: totals.value.plays,
-      seconds: totals.value.seconds,
-      distinctArtists: totals.value.distinctArtists,
-      topArtist: topArtist.value ? cleanArtist(topArtist.value.name) : NO_VALUE,
-      coverUrl: cover ? coverUrl(cover, 600) : null,
-      tracks: tracks.value.map((t) => ({ title: t.title, artist: cleanArtist(t.artist), plays: t.plays })),
-      genre: topGenre.value,
-      accent,
-    });
-    if (gen !== loadGen) return;
-    card.value = rendered;
-    cardUrl.value = rendered.toDataURL("image/png");
-  } catch {
-    if (gen === loadGen) cardGen = -1;
-  } finally {
-    if (gen === loadGen) rendering.value = false;
-  }
+  const order: CardFormat[] = cardFormat.value === "story" ? ["story", "feed"] : ["feed", "story"];
+  cardJob = (async () => {
+    try {
+      for (const format of order) {
+        if (cards.value[format]) continue;
+        const canvas = await renderWrappedCard(data, format);
+        const url = await cardObjectUrl(canvas);
+        if (gen !== loadGen) { URL.revokeObjectURL(url); return; }
+        cards.value = { ...cards.value, [format]: { canvas, url } };
+      }
+    } catch {
+      if (gen === loadGen) cardGen = -1;
+    } finally {
+      if (gen === loadGen) rendering.value = false;
+    }
+  })();
+  return cardJob;
 }
 async function download() {
-  if (!card.value) await makeCard();
-  if (card.value) downloadCard(card.value, year.value);
+  await makeCards();
+  const c = cards.value[cardFormat.value];
+  if (c) downloadCard(c.canvas, year.value, cardFormat.value);
 }
 </script>
 
@@ -652,7 +683,7 @@ async function download() {
                 <Odometer :value="totals?.plays ?? 0" :format="formatNumber" :duration="1500" />
               </div>
               <div class="mt-4 text-lg font-semibold text-muted sm:text-xl">plays · {{ formatDuration(totals?.seconds ?? 0) }} of listening</div>
-              <div class="mt-10 flex flex-wrap gap-3">
+              <div class="mt-10 flex flex-wrap items-center gap-3">
                 <button
                   class="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-[color:var(--color-bg)] transition-transform duration-150 hover:scale-[1.03] active:scale-95"
                   :style="{ background: 'var(--accent)' }" @click="playYear">
@@ -661,16 +692,28 @@ async function download() {
                 </button>
                 <button
                   class="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-bold text-muted transition-colors hover:text-text disabled:opacity-60"
-                  :disabled="rendering" @click="download">
+                  :disabled="!cards[cardFormat] && rendering" @click="download">
                   <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6 11l6 6 6-6" /><path d="M5 21h14" /></svg>
-                  {{ rendering ? 'Rendering…' : 'Download card' }}
+                  {{ cards[cardFormat] ? 'Download card' : rendering ? 'Rendering…' : 'Render card' }}
                 </button>
+                <div class="inline-flex items-center gap-0.5 rounded-full border border-line p-1" role="group" aria-label="Card format">
+                  <button v-for="f in CARD_FORMATS" :key="f.id"
+                    class="rounded-full px-3 py-1.5 text-xs font-bold transition-colors"
+                    :class="cardFormat === f.id ? '' : 'text-muted hover:text-text'"
+                    :style="cardFormat === f.id ? { background: 'var(--accent)', color: 'oklch(0.22 0.03 55)' } : {}"
+                    :aria-pressed="cardFormat === f.id" @click="cardFormat = f.id">
+                    {{ f.label }} <span class="tabular opacity-60">{{ f.ratio }}</span>
+                  </button>
+                </div>
                 <button class="rounded-full px-5 py-2.5 text-sm font-bold text-faint transition-colors hover:text-text" @click="router.push('/')">Back to Spindle</button>
               </div>
             </div>
-            <div class="w-full max-w-[320px] flex-none sm:max-w-[380px] lg:max-w-[min(30vw,460px)] xl:max-w-[520px]">
-              <img v-if="cardUrl" :src="cardUrl" alt="Wrapped share card preview" class="w-full rounded-2xl shadow-[0_40px_110px_-28px_oklch(0.08_0.02_40/0.95)]" />
-              <div v-else class="grid aspect-[4/5] w-full place-items-center rounded-2xl border border-line/60 bg-[oklch(0.13_0.02_50/0.5)] text-xs text-faint backdrop-blur">Rendering your card…</div>
+            <div class="relative aspect-[4/5] h-[min(44dvh,520px)] max-w-full flex-none sm:h-[min(56dvh,560px)] lg:h-[min(68dvh,640px)]">
+              <img v-if="cards[cardFormat]" :key="cardFormat" :src="cards[cardFormat]!.url"
+                :alt="`Wrapped share card preview, ${cardFormat === 'story' ? 'story' : 'post'} format`"
+                class="card-in absolute inset-0 m-auto max-h-full max-w-full rounded-2xl shadow-[0_40px_110px_-28px_oklch(0.08_0.02_40/0.95)]" />
+              <div v-else class="absolute inset-0 m-auto grid h-full max-w-full place-items-center rounded-2xl border border-line/60 bg-[oklch(0.13_0.02_50/0.5)] text-xs text-faint backdrop-blur"
+                :class="cardFormat === 'story' ? 'aspect-[9/16]' : 'aspect-[4/5]'">{{ rendering ? 'Rendering your card…' : 'No card yet' }}</div>
             </div>
           </div>
         </section>
@@ -730,6 +773,12 @@ async function download() {
   to   { transform: scale(1.25) translate3d(-4%, 3%, 0); opacity: 0.5; }
 }
 
+.card-in { animation: card-in 0.35s var(--ease-out-quint) both; }
+@keyframes card-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
 .year-pop { animation: year-pop 0.18s var(--ease-out-quint) both; transform-origin: top right; }
 @keyframes year-pop {
   from { opacity: 0; transform: translateY(-6px) scale(0.96); }
@@ -777,6 +826,6 @@ async function download() {
   .seen .tile, .seen .record-row, .seen .trk { animation: none; }
   .art, .seen .art { transition: none; transform: none; }
   .drift { transform: none; }
-  .ghost-rank, .swap-art, .swap-txt, .swap-list, .seen .year-line, .year-pop { animation: none; }
+  .ghost-rank, .swap-art, .swap-txt, .swap-list, .seen .year-line, .year-pop, .card-in { animation: none; }
 }
 </style>
