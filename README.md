@@ -45,7 +45,7 @@ Three small pieces:
 - the backend (Fastify + SQLite) that stores those plays and computes the stats on the fly. It reads your `navidrome.db` read-only for track/artist/album info and cover-art ids, and proxies the actual images and audio from Navidrome
 - the frontend (Vue 3 + Vite + Tailwind). The charts are all hand-rolled SVG, no chart library
 
-Every play has a source. `baseline` is your existing Navidrome play counts, imported once so day one isn't a blank page (counts only, no real timestamps). `live` is new scrobbles coming in. `import` is history you brought from Spotify or Last.fm (below). Anything time-based skips `baseline`, since those plays don't have a real timestamp to put on a clock.
+Every play has a source. `baseline` is your existing Navidrome play counts, imported once so day one isn't a blank page (counts only, no real timestamps). `live` is new scrobbles coming in. `import` is history you brought from Spotify, Last.fm or ListenBrainz (below). Anything time-based skips `baseline`, since those plays don't have a real timestamp to put on a clock.
 
 The ingest side is just a `POST /ingest` with a shared secret, so if you don't want the plugin you can point anything that knows your scrobbles at it.
 
@@ -80,8 +80,9 @@ A few ways to not start from scratch:
 - the baseline import runs on first boot and pulls your existing Navidrome play counts
 - if you have a Spotify **Extended Streaming History** export, `import-spotify` matches it against your library by artist + title (it deals with `feat.`, remixes, `- Remastered` tails, and the usual tagging mess), then inserts the matched plays with their real timestamps
 - `import-lastfm` does the same from a Last.fm CSV export
+- `import-listenbrainz` does the same from an unzipped ListenBrainz export
 
-Both importers are dry runs until you pass `--commit`, they write a report of what matched and what didn't, and they're reversible. There's a playlist importer too that turns your Spotify playlist exports into Navidrome `.m3u8` files.
+All three importers are dry runs until you pass `--commit`, they write a report of what matched and what didn't, and they're reversible. There's a playlist importer too that turns your Spotify playlist exports into Navidrome `.m3u8` files.
 
 For me that backfilled about 76k real plays going back years, which is what makes the year view and the clocks actually interesting.
 
