@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter, useRoute } from "vue-router";
-import { api, coverUrl } from "@/api/client";
+import { api, coverUrl, dayWindow, tzOffsetSeconds } from "@/api/client";
 import { useUserStore } from "@/stores/user";
 import { usePlayerStore } from "@/stores/player";
 import { useCoverAccent } from "@/composables/useCoverAccent";
@@ -22,16 +22,19 @@ const player = usePlayerStore();
 
 const route = useRoute();
 const nowTs = Math.floor(Date.now() / 1000);
-const thisYear = new Date().getFullYear();
+const onGrid = (ts: number) => new Date((ts + tzOffsetSeconds) * 1000);
+const gridStart = (y: number, m: number) => Date.UTC(y, m, 1) / 1000 - tzOffsetSeconds;
+const gridDay = (ts: number, opts: Intl.DateTimeFormatOptions) => onGrid(ts).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+const thisYear = onGrid(nowTs).getUTCFullYear();
 const year = computed(() => {
   const y = Number(route.params.year);
   return Number.isInteger(y) && y >= 1970 && y <= thisYear ? y : thisYear;
 });
 const isThisYear = computed(() => year.value === thisYear);
-const yearStart = computed(() => Math.floor(new Date(year.value, 0, 1).getTime() / 1000));
-const yearEnd = computed(() => Math.min(nowTs, Math.floor(new Date(year.value + 1, 0, 1).getTime() / 1000)));
+const yearStart = computed(() => gridStart(year.value, 0));
+const yearEnd = computed(() => Math.min(nowTs, gridStart(year.value + 1, 0)));
 const P = computed(() => ({ from: yearStart.value, to: yearEnd.value }));
-const curMonth = computed(() => (isThisYear.value ? new Date().getMonth() : 11));
+const curMonth = computed(() => (isThisYear.value ? onGrid(nowTs).getUTCMonth() : 11));
 const availableYears = ref<number[]>([]);
 
 const totals = ref<Totals | null>(null);
@@ -52,8 +55,8 @@ async function load() {
   loading.value = true;
   const p = P.value;
   const monthRanges = Array.from({ length: curMonth.value + 1 }, (_, m) => ({
-    from: Math.floor(new Date(year.value, m, 1).getTime() / 1000),
-    to: Math.min(Math.floor(new Date(year.value, m + 1, 1).getTime() / 1000), nowTs),
+    from: gridStart(year.value, m),
+    to: Math.min(gridStart(year.value, m + 1), nowTs),
   }));
   const [t, ar, tr, ge, ds, heat, se, al, ...months] = await Promise.all([
     api.totals(p),
@@ -162,12 +165,10 @@ const biggestDay = computed(() => {
   let best: TimePoint | null = null;
   for (const p of days.value) if (!best || p.plays > best.plays) best = p;
   if (!best || best.plays === 0) return null;
-  const ms = best.bucket * 86_400_000;
   return {
-    label: new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }),
+    label: new Date(best.bucket * 86_400_000).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }),
     plays: best.plays,
-    from: Math.floor(ms / 1000),
-    to: Math.floor(ms / 1000) + 86_400,
+    ...dayWindow(best.bucket),
   };
 });
 
@@ -190,8 +191,7 @@ const peak = computed(() => (hourly.value.some((v) => v > 0) ? peakHour(hourly.v
 const topGenre = computed(() => genres.value[0]?.genre ?? null);
 const longestLabel = computed(() => {
   if (!longest.value) return null;
-  const d = new Date(longest.value.startedAt * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric" });
-  return { dur: formatDuration(longest.value.seconds), tracks: longest.value.trackCount, date: d };
+  return { dur: formatDuration(longest.value.seconds), tracks: longest.value.trackCount, date: gridDay(longest.value.startedAt, { month: "long", day: "numeric" }) };
 });
 
 const countdown = computed(() => artists.value.slice().reverse());
@@ -309,7 +309,7 @@ function shareOfYear(plays: number): string {
 }
 function runOfListening(d: EntityDetail | undefined): string | null {
   if (!d || d.firstPlayedAt === null || d.lastPlayedAt === null) return null;
-  const f = (ts: number) => new Date(ts * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const f = (ts: number) => gridDay(ts, { month: "short", day: "numeric" });
   return `${f(d.firstPlayedAt)} → ${f(d.lastPlayedAt)}`;
 }
 function playArtistTrack(artistId: string, i: number) {
