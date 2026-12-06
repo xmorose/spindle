@@ -16,6 +16,8 @@ export interface EntityDetail {
   plays: number; seconds: number; rank: number;
   firstPlayedAt: number | null; lastPlayedAt: number | null;
   coverArt: string | null;
+  /** Artist image from Navidrome (artist pages only), separate from the album cover. */
+  image?: string | null;
   history: { day: number; plays: number }[];
   related: RelatedTrack[];
 }
@@ -96,6 +98,7 @@ function catalogDetail(
     plays: totalPlays, seconds: totalSeconds, rank,
     firstPlayedAt: first ?? null, lastPlayedAt: last ?? null,
     coverArt: related.find((r) => r.hasCoverArt)?.id ?? null,
+    image: kind === "artist" && reader.artistsWithImage([id]).has(id) ? `ar-${id}` : null,
     history: dailyHistory(db, tf, user, ids),
     related,
   };

@@ -40,6 +40,8 @@ export class NavidromeReader {
   private conn: DB | null;
   private idleTimer: NodeJS.Timeout | null = null;
   private readonly metaStmts = new Map<number, Statement>();
+  /** ARTIST_IMAGES=true: offer Navidrome's artist images next to album covers. */
+  artistImages = false;
   private coverSqlCache: CoverSql | null = null;
 
   constructor(source: string | DB) {
@@ -94,6 +96,27 @@ export class NavidromeReader {
       join: joins.map((j) => ` ${j}`).join(""),
     };
     return this.coverSqlCache;
+  }
+
+  // Artists for which Navidrome has its own image (artist.jpg, or fetched from an agent such as
+  // Deezer or Last.fm). Navidrome 0.64+ records resolved artwork in item_artwork; an empty hash
+  // means nothing was found. Older schemas have no such table, so the set stays empty.
+  // Off unless ARTIST_IMAGES=true, so by default artists keep showing album covers.
+  artistsWithImage(ids: string[]): Set<string> {
+    const out = new Set<string>();
+    if (!this.artistImages || !ids.length) return out;
+    try {
+      for (let i = 0; i < ids.length; i += 500) {
+        const chunk = ids.slice(i, i + 500);
+        const rows = this.db()
+          .prepare(`SELECT item_id FROM item_artwork WHERE item_kind='ar' AND hash<>'' AND item_id IN (${chunk.map(() => "?").join(",")})`)
+          .all(...chunk) as { item_id: string }[];
+        for (const r of rows) out.add(r.item_id);
+      }
+    } catch {
+      // no item_artwork table (Navidrome < 0.64)
+    }
+    return out;
   }
 
   private artistsForTracks(ids: string[]): Map<string, ArtistRef[]> {

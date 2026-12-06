@@ -22,6 +22,7 @@ export interface Config {
   defaultUser: string;
   trustProxy: boolean;
   excludeBaselineWhenImported: boolean;
+  artistImages: boolean;
   auth?: AuthConfig;
   cover?: CoverConfig;
   webDir?: string;
@@ -73,6 +74,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     defaultUser: env.DEFAULT_USER ?? "morose",
     trustProxy: env.TRUST_PROXY === "true",
     excludeBaselineWhenImported: env.EXCLUDE_BASELINE_WHEN_IMPORTED === "true",
+    artistImages: env.ARTIST_IMAGES === "true",
     auth,
     cover,
     webDir: env.WEB_DIR,

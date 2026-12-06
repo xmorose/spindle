@@ -56,7 +56,11 @@ export function registerStats(app: FastifyInstance, o: Opts): void {
   app.get("/api/tops/artists", async (req) => {
     const q = req.query as Q;
     const t = tf(q);
-    return o.cache.get(key(["artists", user(q), t, sort(q), limit(q)]), () => topArtists(agg(q, t), sort(q), limit(q)));
+    return o.cache.get(key(["artists", user(q), t, sort(q), limit(q)]), () => {
+      const tops = topArtists(agg(q, t), sort(q), limit(q));
+      const withImage = o.reader.artistsWithImage(tops.map((a) => a.artistId));
+      return tops.map((a) => ({ ...a, image: withImage.has(a.artistId) ? `ar-${a.artistId}` : null }));
+    });
   });
   app.get("/api/tops/albums", async (req) => {
     const q = req.query as Q;
