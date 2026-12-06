@@ -49,10 +49,18 @@ const mosaic = ref<string[]>([]);
 const bigDayCovers = ref<string[]>([]);
 const details = ref<Record<string, EntityDetail>>({});
 const loading = ref(true);
+const card = ref<HTMLCanvasElement | null>(null);
+const cardUrl = ref("");
+const rendering = ref(false);
 const { user } = storeToRefs(useUserStore());
 
+let loadGen = 0;
 async function load() {
+  const gen = ++loadGen;
   loading.value = true;
+  card.value = null;
+  cardUrl.value = "";
+  rendering.value = false;
   const p = P.value;
   const monthRanges = Array.from({ length: curMonth.value + 1 }, (_, m) => ({
     from: gridStart(year.value, m),
@@ -69,18 +77,18 @@ async function load() {
     api.topAlbums({ ...p, limit: 48 }),
     ...monthRanges.map((r) => api.topArtists({ ...r, limit: 1 })),
   ]);
+  if (gen !== loadGen) return;
   totals.value = t; artists.value = ar; tracks.value = tr; genres.value = ge; days.value = ds;
   hourly.value = hourlyFromHeatmap(heat);
   longest.value = se[0] ?? null;
   monthTops.value = months.map((m) => m[0] ?? null);
   mosaic.value = al.map((a) => a.albumId);
   loading.value = false;
-  card.value = null;
-  cardUrl.value = "";
   activeCover.value = heroCover.value;
   void loadBiggestDayArt();
   void loadArtistDetails();
   void nextTick(observeChapters);
+  void makeCard();
 }
 
 async function loadArtistDetails() {
@@ -289,7 +297,6 @@ function observeChapters() {
       el.classList.add("seen");
       const cover = el.dataset.cover;
       if (cover !== undefined) activeCover.value = cover || null;
-      if (el.dataset.finale !== undefined) void makeCard();
     }
   }, { root: scrollEl.value, threshold: 0.4 });
   for (const s of scrollEl.value.querySelectorAll<HTMLElement>("[data-chapter]")) observer.observe(s);
@@ -339,16 +346,16 @@ function playYear() {
   );
 }
 
-const card = ref<HTMLCanvasElement | null>(null);
-const cardUrl = ref("");
-const rendering = ref(false);
+let cardGen = -1;
 async function makeCard() {
-  if (card.value || rendering.value || !totals.value) return;
+  if (card.value || cardGen === loadGen || !totals.value) return;
+  const gen = loadGen;
+  cardGen = gen;
   rendering.value = true;
   try {
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "oklch(0.79 0.15 55)";
     const cover = topArtist.value?.coverArt ?? (topTrack.value?.hasCoverArt ? topTrack.value.id : null);
-    card.value = await renderWrappedCard({
+    const rendered = await renderWrappedCard({
       year: year.value,
       plays: totals.value.plays,
       seconds: totals.value.seconds,
@@ -359,9 +366,13 @@ async function makeCard() {
       genre: topGenre.value,
       accent,
     });
-    cardUrl.value = card.value.toDataURL("image/png");
+    if (gen !== loadGen) return;
+    card.value = rendered;
+    cardUrl.value = rendered.toDataURL("image/png");
+  } catch {
+    if (gen === loadGen) cardGen = -1;
   } finally {
-    rendering.value = false;
+    if (gen === loadGen) rendering.value = false;
   }
 }
 async function download() {

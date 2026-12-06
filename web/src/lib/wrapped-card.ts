@@ -48,8 +48,12 @@ function hoursLabel(seconds: number): string {
   return hours >= 1 ? `${formatNumber(hours)} hours listened` : `${Math.round(seconds / 60)} minutes listened`;
 }
 
+async function loadFonts(text: string): Promise<void> {
+  await Promise.all([500, 600, 700, 800, 900].map((w) => document.fonts.load(font(w, 64), text).catch(() => [])));
+}
+
 export async function renderWrappedCard(data: WrappedCardData): Promise<HTMLCanvasElement> {
-  await document.fonts.ready;
+  await loadFonts([data.topArtist, data.genre ?? "", ...data.tracks.flatMap((t) => [t.title, t.artist]), "0123456789,SPINDLEWRAPPED"].join(" "));
   const cover = data.coverUrl ? await loadImage(data.coverUrl) : null;
 
   const canvas = document.createElement("canvas");
