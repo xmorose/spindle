@@ -40,7 +40,6 @@ export class NavidromeReader {
   private conn: DB | null;
   private idleTimer: NodeJS.Timeout | null = null;
   private readonly metaStmts = new Map<number, Statement>();
-  /** ARTIST_IMAGES=true: offer Navidrome's artist images next to album covers. */
   artistImages = false;
   private coverSqlCache: CoverSql | null = null;
 
@@ -98,10 +97,6 @@ export class NavidromeReader {
     return this.coverSqlCache;
   }
 
-  // Artists for which Navidrome has its own image (artist.jpg, or fetched from an agent such as
-  // Deezer or Last.fm). Navidrome 0.64+ records resolved artwork in item_artwork; an empty hash
-  // means nothing was found. Older schemas have no such table, so the set stays empty.
-  // Off unless ARTIST_IMAGES=true, so by default artists keep showing album covers.
   artistsWithImage(ids: string[]): Set<string> {
     const out = new Set<string>();
     if (!this.artistImages || !ids.length) return out;
@@ -113,9 +108,7 @@ export class NavidromeReader {
           .all(...chunk) as { item_id: string }[];
         for (const r of rows) out.add(r.item_id);
       }
-    } catch {
-      // no item_artwork table (Navidrome < 0.64)
-    }
+    } catch {}
     return out;
   }
 

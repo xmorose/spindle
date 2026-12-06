@@ -16,7 +16,6 @@ export interface EntityDetail {
   plays: number; seconds: number; rank: number;
   firstPlayedAt: number | null; lastPlayedAt: number | null;
   coverArt: string | null;
-  /** Artist image from Navidrome (artist pages only), separate from the album cover. */
   image?: string | null;
   history: { day: number; plays: number }[];
   related: RelatedTrack[];
