@@ -204,6 +204,17 @@ watch(() => countActive.value?.coverArt ?? null, (c) => { if (c) activeCover.val
 const finaleIdx = computed(() => COUNT_BASE + 1);
 const chapterCount = computed(() => COUNT_BASE + Math.max(1, countdown.value.length) + 1);
 
+const SPAN_WORDS = ["One month", "Two months", "Three months", "Four months", "Five months", "Six months", "Seven months", "Eight months", "Nine months", "Ten months", "Eleven months", "Twelve months"];
+const introLine = computed(() => {
+  const active = days.value.filter((p) => p.plays > 0);
+  const spanDays = active.length ? active[active.length - 1].bucket - active[0].bucket + 1 : 0;
+  const span = spanDays >= 28 ? SPAN_WORDS[Math.max(1, Math.min(12, Math.round(spanDays / 30.44))) - 1] : null;
+  const n = totals.value?.distinctArtists ?? 0;
+  if (n === 1) return span ? `${span}, one artist on repeat.` : "One artist on repeat.";
+  const artistsText = `${formatNumber(n)} artists, and one of them mattered more than the rest.`;
+  return span ? `${span}, ${artistsText}` : artistsText;
+});
+
 const yearValues = computed(() => days.value.map((p) => p.plays));
 const yearLabels = computed(() =>
   days.value.map((p) => new Date(p.bucket * 86_400_000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })),
@@ -428,7 +439,7 @@ async function download() {
           <div class="drift relative px-6 text-center">
             <div class="label-wide">{{ year }}</div>
             <h1 class="mt-5 text-[clamp(2.5rem,7vw,5.5rem)] font-black leading-[0.95] tracking-tight">Your year in sound</h1>
-            <p class="mx-auto mt-5 max-w-[38ch] text-sm text-muted sm:text-base">Twelve months, {{ formatNumber(totals?.distinctArtists ?? 0) }} artists, and one of them mattered more than the rest.</p>
+            <p class="mx-auto mt-5 max-w-[38ch] text-sm text-muted sm:text-base">{{ introLine }}</p>
             <div class="scroll-cue mt-16 inline-flex flex-col items-center gap-2 text-xs font-semibold text-faint">
               <span>scroll</span>
               <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
