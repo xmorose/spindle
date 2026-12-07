@@ -8,14 +8,13 @@ import { usePlayerStore } from "@/stores/player";
 import { useCoverAccent } from "@/composables/useCoverAccent";
 import { formatNumber, formatDuration, cleanArtist, NO_VALUE } from "@/lib/format";
 import { hourlyFromHeatmap, peakHour } from "@/lib/stats";
-import { renderWrappedCard, downloadCard, cardObjectUrl, type CardFormat, type WrappedCardData } from "@/lib/wrapped-card";
+import { renderWrappedCard, downloadCard, cardBlob, cardFileName, type CardFormat, type WrappedCardData } from "@/lib/wrapped-card";
 import type { Totals, ArtistTop, TrackTop, GenreTop, TimePoint, Session, EntityDetail } from "@/api/types";
 import CoverArt from "@/components/CoverArt.vue";
 import CoverBackdrop from "@/components/CoverBackdrop.vue";
 import VinylHero from "@/components/VinylHero.vue";
 import RadialClock from "@/components/charts/RadialClock.vue";
 import LineArea from "@/components/charts/LineArea.vue";
-import Odometer from "@/components/ui/Odometer.vue";
 
 const router = useRouter();
 const player = usePlayerStore();
@@ -49,7 +48,7 @@ const mosaic = ref<string[]>([]);
 const bigDayCovers = ref<string[]>([]);
 const details = ref<Record<string, EntityDetail>>({});
 const loading = ref(true);
-const cards = ref<Partial<Record<CardFormat, { canvas: HTMLCanvasElement; url: string }>>>({});
+const cards = ref<Partial<Record<CardFormat, { blob: Blob; url: string }>>>({});
 const cardFormat = ref<CardFormat>("feed");
 const rendering = ref(false);
 let cardGen = -1;
@@ -283,6 +282,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   dropCards();
+  resetTilt();
   observer?.disconnect();
   if (parallaxRaf) cancelAnimationFrame(parallaxRaf);
   closeYears();
@@ -392,10 +392,9 @@ function makeCards(): Promise<void> {
     try {
       for (const format of order) {
         if (cards.value[format]) continue;
-        const canvas = await renderWrappedCard(data, format);
-        const url = await cardObjectUrl(canvas);
-        if (gen !== loadGen) { URL.revokeObjectURL(url); return; }
-        cards.value = { ...cards.value, [format]: { canvas, url } };
+        const blob = await cardBlob(await renderWrappedCard(data, format));
+        if (gen !== loadGen) return;
+        cards.value = { ...cards.value, [format]: { blob, url: URL.createObjectURL(blob) } };
       }
     } catch {
       if (gen === loadGen) cardGen = -1;
@@ -408,7 +407,55 @@ function makeCards(): Promise<void> {
 async function download() {
   await makeCards();
   const c = cards.value[cardFormat.value];
-  if (c) downloadCard(c.canvas, year.value, cardFormat.value);
+  if (c) downloadCard(c.blob, year.value, cardFormat.value);
+}
+const canShareFiles = (() => {
+  try {
+    return typeof navigator !== "undefined" && typeof navigator.canShare === "function"
+      && navigator.canShare({ files: [new File([""], "card.png", { type: "image/png" })] });
+  } catch {
+    return false;
+  }
+})();
+function shareCard() {
+  const c = cards.value[cardFormat.value];
+  if (!c) return;
+  const file = new File([c.blob], cardFileName(year.value, cardFormat.value), { type: "image/png" });
+  navigator.share({ files: [file], title: `My ${year.value} in sound` }).catch(() => {});
+}
+const backdropUrl = computed(() => cards.value.feed?.url ?? cards.value.story?.url ?? null);
+const tilt = ref({ rx: 0, ry: 0, gx: 50, gy: 50, on: false });
+let tiltRaf = 0;
+let tiltAt: { el: HTMLElement; x: number; y: number } | null = null;
+const tiltStyle = computed(() => ({
+  "--rx": `${tilt.value.rx.toFixed(2)}deg`,
+  "--ry": `${tilt.value.ry.toFixed(2)}deg`,
+  "--gx": `${tilt.value.gx.toFixed(1)}%`,
+  "--gy": `${tilt.value.gy.toFixed(1)}%`,
+  "--shine": tilt.value.on ? "1" : "0",
+}));
+function applyTilt() {
+  tiltRaf = 0;
+  if (!tiltAt) return;
+  const r = tiltAt.el.getBoundingClientRect();
+  const px = Math.min(1, Math.max(0, (tiltAt.x - r.left) / (r.width || 1)));
+  const py = Math.min(1, Math.max(0, (tiltAt.y - r.top) / (r.height || 1)));
+  tilt.value = { rx: (0.5 - py) * 9, ry: (px - 0.5) * 11, gx: px * 100, gy: py * 100, on: true };
+}
+function onPrintMove(e: PointerEvent, id: CardFormat) {
+  if (reduceMotion || e.pointerType !== "mouse" || id !== cardFormat.value) return;
+  tiltAt = { el: e.currentTarget as HTMLElement, x: e.clientX, y: e.clientY };
+  if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt);
+}
+function resetTilt() {
+  tiltAt = null;
+  if (tiltRaf) { cancelAnimationFrame(tiltRaf); tiltRaf = 0; }
+  tilt.value = { rx: 0, ry: 0, gx: 50, gy: 50, on: false };
+}
+function pickFormat(id: CardFormat) {
+  if (id === cardFormat.value) return;
+  resetTilt();
+  cardFormat.value = id;
 }
 </script>
 
@@ -674,46 +721,54 @@ async function download() {
         </section>
 
         <section data-chapter data-finale :data-idx="finaleIdx" :data-cover="heroCover ?? ''"
-          class="ch relative flex h-dvh snap-start flex-col justify-center overflow-hidden px-6 sm:px-12">
-          <CoverBackdrop :id="heroCover" :tint="0.55" />
-          <div class="drift relative flex flex-wrap items-center gap-x-16 gap-y-10">
-            <div class="min-w-0 flex-1">
-              <div class="label-wide">All of it, in the end</div>
-              <div class="mt-4 text-[clamp(4rem,13vw,9rem)] font-black leading-[0.85] tracking-tight" :style="{ color: 'var(--accent)' }">
-                <Odometer :value="totals?.plays ?? 0" :format="formatNumber" :duration="1500" />
+          class="ch relative flex h-dvh snap-start flex-col overflow-hidden px-5 pb-6 pt-20 sm:px-12 sm:pb-10 sm:pt-14">
+          <CoverBackdrop v-if="!backdropUrl" :id="heroCover" :tint="0.55" />
+          <template v-else>
+            <img :src="backdropUrl" alt="" aria-hidden="true" class="finale-wash pointer-events-none absolute inset-0 h-full w-full object-cover" />
+            <div class="pointer-events-none absolute inset-0" style="background:linear-gradient(180deg, oklch(0.13 0.02 50 / 0.22) 0%, oklch(0.12 0.02 50 / 0.42) 50%, oklch(0.1 0.02 50 / 0.86) 100%)" />
+          </template>
+          <div class="drift relative flex min-h-0 flex-1 flex-col">
+            <div class="prints relative min-h-0 flex-1">
+              <button v-for="f in CARD_FORMATS" :key="f.id" type="button"
+                class="print" :class="[`print-${f.id}`, cardFormat === f.id ? 'is-front' : 'is-back']"
+                :aria-pressed="cardFormat === f.id" :aria-label="`${f.label} format, ${f.ratio}`"
+                @click="pickFormat(f.id)" @pointermove="onPrintMove($event, f.id)" @pointerleave="resetTilt">
+                <span class="print-in">
+                  <span class="print-face" :class="{ tilting: tilt.on && cardFormat === f.id }" :style="cardFormat === f.id ? tiltStyle : undefined">
+                    <img v-if="cards[f.id]" :src="cards[f.id]!.url" :alt="`Your ${year} Wrapped card, ${f.label.toLowerCase()} format`" class="block h-full w-full" draggable="false" />
+                    <span v-else class="grid h-full w-full place-items-center text-xs font-semibold text-faint">{{ rendering ? 'Rendering…' : 'No card yet' }}</span>
+                    <span class="shine" aria-hidden="true" />
+                  </span>
+                </span>
+                <span class="print-tag tabular" :style="cardFormat === f.id ? { background: 'var(--accent)', color: 'oklch(0.22 0.03 55)' } : {}">
+                  {{ f.label }} <span class="opacity-60">{{ f.ratio }}</span>
+                </span>
+              </button>
+            </div>
+            <div class="relative mt-9 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+              <div class="min-w-0">
+                <div class="label-wide">All of it, in the end</div>
+                <h2 class="mt-2 text-[clamp(1.6rem,3.4vw,2.75rem)] font-black leading-none tracking-tight">Your {{ year }}, in one picture</h2>
               </div>
-              <div class="mt-4 text-lg font-semibold text-muted sm:text-xl">plays · {{ formatDuration(totals?.seconds ?? 0) }} of listening</div>
-              <div class="mt-10 flex flex-wrap items-center gap-3">
+              <div class="flex flex-wrap items-center gap-2.5">
                 <button
-                  class="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-[color:var(--color-bg)] transition-transform duration-150 hover:scale-[1.03] active:scale-95"
-                  :style="{ background: 'var(--accent)' }" @click="playYear">
+                  class="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-[color:var(--color-bg)] transition-transform duration-150 hover:scale-[1.03] active:scale-95 disabled:opacity-60"
+                  :style="{ background: 'var(--accent)' }" :disabled="!cards[cardFormat] && rendering" @click="download">
+                  <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6 11l6 6 6-6" /><path d="M5 21h14" /></svg>
+                  {{ cards[cardFormat] ? `Download ${cardFormat === 'story' ? 'story' : 'post'}` : rendering ? 'Rendering…' : 'Render card' }}
+                </button>
+                <button v-if="canShareFiles"
+                  class="finale-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-colors disabled:opacity-60"
+                  :disabled="!cards[cardFormat]" @click="shareCard">
+                  <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
+                  Share
+                </button>
+                <button class="finale-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-colors" @click="playYear">
                   <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
                   Play your year
                 </button>
-                <button
-                  class="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-bold text-muted transition-colors hover:text-text disabled:opacity-60"
-                  :disabled="!cards[cardFormat] && rendering" @click="download">
-                  <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6 11l6 6 6-6" /><path d="M5 21h14" /></svg>
-                  {{ cards[cardFormat] ? 'Download card' : rendering ? 'Rendering…' : 'Render card' }}
-                </button>
-                <div class="inline-flex items-center gap-0.5 rounded-full border border-line p-1" role="group" aria-label="Card format">
-                  <button v-for="f in CARD_FORMATS" :key="f.id"
-                    class="rounded-full px-3 py-1.5 text-xs font-bold transition-colors"
-                    :class="cardFormat === f.id ? '' : 'text-muted hover:text-text'"
-                    :style="cardFormat === f.id ? { background: 'var(--accent)', color: 'oklch(0.22 0.03 55)' } : {}"
-                    :aria-pressed="cardFormat === f.id" @click="cardFormat = f.id">
-                    {{ f.label }} <span class="tabular opacity-60">{{ f.ratio }}</span>
-                  </button>
-                </div>
-                <button class="rounded-full px-5 py-2.5 text-sm font-bold text-faint transition-colors hover:text-text" @click="router.push('/')">Back to Spindle</button>
+                <button class="rounded-full px-4 py-2.5 text-sm font-bold text-[oklch(0.97_0.02_80/0.6)] transition-colors hover:text-white" @click="router.push('/')">Back to Spindle</button>
               </div>
-            </div>
-            <div class="relative aspect-[4/5] h-[min(44dvh,520px)] max-w-full flex-none sm:h-[min(56dvh,560px)] lg:h-[min(68dvh,640px)]">
-              <img v-if="cards[cardFormat]" :key="cardFormat" :src="cards[cardFormat]!.url"
-                :alt="`Wrapped share card preview, ${cardFormat === 'story' ? 'story' : 'post'} format`"
-                class="card-in absolute inset-0 m-auto max-h-full max-w-full rounded-2xl shadow-[0_40px_110px_-28px_oklch(0.08_0.02_40/0.95)]" />
-              <div v-else class="absolute inset-0 m-auto grid h-full max-w-full place-items-center rounded-2xl border border-line/60 bg-[oklch(0.13_0.02_50/0.5)] text-xs text-faint backdrop-blur"
-                :class="cardFormat === 'story' ? 'aspect-[9/16]' : 'aspect-[4/5]'">{{ rendering ? 'Rendering your card…' : 'No card yet' }}</div>
             </div>
           </div>
         </section>
@@ -773,10 +828,82 @@ async function download() {
   to   { transform: scale(1.25) translate3d(-4%, 3%, 0); opacity: 0.5; }
 }
 
-.card-in { animation: card-in 0.35s var(--ease-out-quint) both; }
-@keyframes card-in {
-  from { opacity: 0; transform: scale(0.97); }
+.finale-wash { object-position: 50% 0%; filter: blur(64px) saturate(1.5); transform: scale(1.25); }
+.finale-btn {
+  border: 1px solid oklch(0.97 0.02 80 / 0.26);
+  background: oklch(0.12 0.02 50 / 0.42);
+  color: oklch(0.97 0.02 80 / 0.88);
+  backdrop-filter: blur(8px);
+}
+.finale-btn:hover { background: oklch(0.12 0.02 50 / 0.7); color: oklch(0.99 0.01 80); }
+
+.prints { container: prints / size; }
+.print {
+  --u: min(0.96cqh, 0.82cqw);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  transform: translate(-50%, -50%) translateX(var(--x)) rotate(var(--r)) scale(var(--s, 1));
+  transition: transform 0.7s var(--ease-out-quint), filter 0.5s var(--ease-out-quint);
+  -webkit-tap-highlight-color: transparent;
+}
+.print:focus-visible { outline: none; }
+.print:focus-visible .print-face { box-shadow: 0 0 0 3px var(--accent), 0 50px 120px -30px oklch(0.06 0.02 40 / 0.9); }
+.print-feed { height: calc(var(--u) * 82); aspect-ratio: 4 / 5; --x: calc(var(--u) * -24.4); --r: -3deg; }
+.print-story { height: calc(var(--u) * 94); aspect-ratio: 9 / 16; --x: calc(var(--u) * 30.8); --r: 3.5deg; }
+.print.is-front { z-index: 2; cursor: default; }
+.print.is-back { --s: 0.94; filter: brightness(0.6) saturate(0.85); cursor: pointer; }
+.print.is-back:hover { --s: 0.96; filter: brightness(0.82) saturate(0.95); }
+.print-in { display: block; height: 100%; width: 100%; }
+.seen .print-in { animation: print-in 0.9s var(--ease-out-quint) backwards; }
+.seen .print-story .print-in { animation-delay: 0.1s; }
+@keyframes print-in {
+  from { opacity: 0; transform: translateY(64px) rotate(-5deg) scale(0.94); }
   to   { opacity: 1; transform: none; }
+}
+.print-face {
+  position: relative;
+  display: block;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--u) * 1.5);
+  background: oklch(0.16 0.02 50 / 0.6);
+  box-shadow: 0 0 0 1px oklch(0.97 0.02 80 / 0.08), 0 50px 120px -30px oklch(0.06 0.02 40 / 0.9);
+  transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.6s var(--ease-out-quint);
+}
+.print-face.tilting { transition: transform 0.12s linear; }
+.shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), oklch(0.99 0.01 85 / 0.34), transparent 52%);
+  mix-blend-mode: soft-light;
+  opacity: var(--shine, 0);
+  transition: opacity 0.4s var(--ease-out-quint);
+}
+.print-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: oklch(0.97 0.02 80 / 0.85);
+  background: oklch(0.12 0.02 50 / 0.75);
+  box-shadow: 0 0 0 1px oklch(0.97 0.02 80 / 0.16);
+  transition: background-color 0.3s, color 0.3s;
+}
+@container prints (orientation: portrait) {
+  .print-feed { height: min(80cqh, 98cqw); --x: 0px; --r: -1.5deg; }
+  .print-story { height: min(92cqh, 140cqw); --x: 0px; --r: 1.5deg; }
+  .print.is-back { --x: 27cqw; --r: 7deg; --s: 0.84; }
+  .print.is-back:hover { --s: 0.86; }
 }
 
 .year-pop { animation: year-pop 0.18s var(--ease-out-quint) both; transform-origin: top right; }
@@ -826,6 +953,7 @@ async function download() {
   .seen .tile, .seen .record-row, .seen .trk { animation: none; }
   .art, .seen .art { transition: none; transform: none; }
   .drift { transform: none; }
-  .ghost-rank, .swap-art, .swap-txt, .swap-list, .seen .year-line, .year-pop, .card-in { animation: none; }
+  .ghost-rank, .swap-art, .swap-txt, .swap-list, .seen .year-line, .year-pop, .seen .print-in { animation: none; }
+  .print, .print-face, .shine { transition: none; }
 }
 </style>

@@ -747,20 +747,21 @@ export async function renderWrappedCard(data: WrappedCardData, format: CardForma
   return canvas;
 }
 
-export function cardObjectUrl(canvas: HTMLCanvasElement): Promise<string> {
+export function cardBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(URL.createObjectURL(blob)) : reject(new Error("card export failed"))), "image/png");
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("card export failed"))), "image/png");
   });
 }
 
-export function downloadCard(canvas: HTMLCanvasElement, year: number, format: CardFormat): void {
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `spindle-wrapped-${year}${format === "story" ? "-story" : ""}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  }, "image/png");
+export function cardFileName(year: number, format: CardFormat): string {
+  return `spindle-wrapped-${year}${format === "story" ? "-story" : ""}.png`;
+}
+
+export function downloadCard(blob: Blob, year: number, format: CardFormat): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = cardFileName(year, format);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
