@@ -195,7 +195,12 @@ const sessionCovers = computed(() =>
   (longest.value?.tracks ?? []).filter((t) => t.hasCoverArt).slice(0, 3).map((t) => t.id),
 );
 const peak = computed(() => (hourly.value.some((v) => v > 0) ? peakHour(hourly.value) : null));
-const topGenre = computed(() => genres.value[0]?.genre ?? null);
+const PLACEHOLDER_GENRES = new Set(["music", "other", "others", "unknown", "misc", "miscellaneous", "none"]);
+const cardGenre = computed(() => {
+  const total = totals.value?.plays ?? 0;
+  const g = genres.value.find((x) => !PLACEHOLDER_GENRES.has(x.genre.trim().toLowerCase()));
+  return g && total > 0 && g.plays * 4 >= total ? g.genre : null;
+});
 const longestLabel = computed(() => {
   if (!longest.value) return null;
   return { dur: formatDuration(longest.value.seconds), tracks: longest.value.trackCount, date: gridDay(longest.value.startedAt, { month: "long", day: "numeric" }) };
@@ -373,7 +378,7 @@ function cardData(): WrappedCardData | null {
     paletteCover: heroCover.value ? coverUrl(heroCover.value, 64) : null,
     wall: mosaic.value.map((id) => coverUrl(id, 300)),
     tracks: tracks.value.map((tr) => ({ title: tr.title, artist: cleanArtist(tr.artist), plays: tr.plays, cover: tr.hasCoverArt ? coverUrl(tr.id, 160) : null })),
-    genre: topGenre.value,
+    genre: cardGenre.value,
     hourly: hourly.value,
     peakHour: peak.value,
     peakDay: biggestDay.value?.label ?? null,
