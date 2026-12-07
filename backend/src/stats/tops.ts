@@ -4,7 +4,7 @@ import type { ArtistRef } from "../db/navidrome-db.js";
 export type Sort = "plays" | "time";
 
 export interface ArtistTop { artistId: string; name: string; plays: number; seconds: number; coverArt: string | null; image?: string | null; }
-export interface AlbumTop { albumId: string; name: string; artist: string; artistId: string; plays: number; seconds: number; }
+export interface AlbumTop { albumId: string; name: string; artist: string; artistId: string; plays: number; seconds: number; hasCoverArt: boolean; }
 export interface TrackTop { id: string; title: string; artist: string; artistId: string; artists: ArtistRef[]; album: string; plays: number; seconds: number; hasCoverArt: boolean; }
 export interface GenreTop { genre: string; plays: number; seconds: number; }
 
@@ -47,9 +47,10 @@ export function topAlbums(agg: PlayAggregate, sort: Sort, limit: number): AlbumT
   for (const p of plays) {
     const m = meta.get(p.nd_track_id);
     if (!m) continue;
-    const cur = acc.get(m.albumId) ?? { albumId: m.albumId, name: m.album, artist: m.artist, artistId: m.artistId, plays: 0, seconds: 0 };
+    const cur = acc.get(m.albumId) ?? { albumId: m.albumId, name: m.album, artist: m.artist, artistId: m.artistId, plays: 0, seconds: 0, hasCoverArt: false };
     cur.plays += p.plays;
     cur.seconds += p.plays * m.duration;
+    cur.hasCoverArt ||= m.hasCoverArt;
     acc.set(m.albumId, cur);
   }
   return sortRows([...acc.values()], sort, limit);

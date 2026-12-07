@@ -73,7 +73,7 @@ async function load() {
     api.timeseries({ ...p, bucket: "day" }),
     api.heatmap(p),
     api.sessions({ ...p, sort: "time", limit: 1 }),
-    api.topAlbums({ ...p, limit: 48 }),
+    api.topAlbums({ ...p, limit: 64 }),
     ...monthRanges.map((r) => api.topArtists({ ...r, limit: 1 })),
   ]);
   if (gen !== loadGen) return;
@@ -81,7 +81,7 @@ async function load() {
   hourly.value = hourlyFromHeatmap(heat);
   longest.value = se[0] ?? null;
   monthTops.value = months.map((m) => m[0] ?? null);
-  mosaic.value = al.map((a) => a.albumId);
+  mosaic.value = al.filter((a) => a.hasCoverArt).slice(0, 48).map((a) => a.albumId);
   loading.value = false;
   activeCover.value = heroCover.value;
   void loadBiggestDayArt();
