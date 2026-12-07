@@ -140,7 +140,8 @@ watch(user, loadYears, { immediate: true });
 const isEmpty = computed(() => !loading.value && (totals.value?.plays ?? 0) === 0);
 const topArtist = computed(() => artists.value[0] ?? null);
 const topTrack = computed(() => tracks.value[0] ?? null);
-const heroCover = computed(() => (topTrack.value?.hasCoverArt ? topTrack.value.id : null) ?? topArtist.value?.coverArt ?? null);
+const artistArt = (a: ArtistTop | null | undefined) => a?.image ?? a?.coverArt ?? null;
+const heroCover = computed(() => (topTrack.value?.hasCoverArt ? topTrack.value.id : null) ?? artistArt(topArtist.value));
 
 const activeCover = ref<string | null>(null);
 useCoverAccent(() => activeCover.value);
@@ -212,7 +213,7 @@ const countIdx = ref(0);
 const countActive = computed(() => countdown.value[Math.min(countIdx.value, countdown.value.length - 1)] ?? null);
 const countRank = computed(() => countdown.value.length - Math.min(countIdx.value, countdown.value.length - 1));
 const countEl = ref<HTMLElement | null>(null);
-watch(() => countActive.value?.coverArt ?? null, (c) => { if (c) activeCover.value = c; });
+watch(() => artistArt(countActive.value), (c) => { if (c) activeCover.value = c; });
 const finaleIdx = computed(() => COUNT_BASE + 1);
 const chapterCount = computed(() => COUNT_BASE + Math.max(1, countdown.value.length) + 1);
 
@@ -366,7 +367,7 @@ function cardData(): WrappedCardData | null {
   const t = totals.value;
   if (!t) return null;
   const art = topArtist.value;
-  const artImage = art?.image ?? art?.coverArt ?? null;
+  const artImage = artistArt(art);
   const loud = loudestMonth.value;
   return {
     year: year.value,
@@ -562,9 +563,9 @@ function pickFormat(id: CardFormat) {
           </div>
         </section>
 
-        <section data-chapter data-idx="2" :data-cover="loudestMonth?.artist.coverArt ?? heroCover ?? ''"
+        <section data-chapter data-idx="2" :data-cover="artistArt(loudestMonth?.artist) ?? heroCover ?? ''"
           class="ch relative flex h-dvh snap-start flex-col justify-center overflow-hidden px-6 py-16 sm:px-12">
-          <CoverBackdrop :id="loudestMonth?.artist.coverArt ?? heroCover" :tint="0.62" />
+          <CoverBackdrop :id="artistArt(loudestMonth?.artist) ?? heroCover" :tint="0.62" />
           <div class="drift relative">
           <div class="label mb-8">Month by month</div>
           <div class="grid grid-cols-4 gap-2.5 sm:grid-cols-6 lg:gap-3">
@@ -579,7 +580,7 @@ function pickFormat(id: CardFormat) {
                 </div>
               </template>
               <template v-else>
-                <CoverArt v-if="c.artist?.coverArt" :id="c.artist.coverArt" :name="cleanArtist(c.artist.name)" :size="300"
+                <CoverArt v-if="c.artist && artistArt(c.artist)" :id="artistArt(c.artist)" :name="cleanArtist(c.artist.name)" :size="300"
                   class="absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-105"
                   :style="{ opacity: 0.72 + 0.28 * (c.plays / monthMax) }" />
                 <div v-else class="absolute inset-0 bg-surface" />
@@ -669,9 +670,9 @@ function pickFormat(id: CardFormat) {
             class="pointer-events-none absolute left-0 w-px snap-start"
             :style="{ top: i * 100 + 'dvh', height: '100dvh' }" />
 
-          <div data-chapter :data-idx="COUNT_BASE" :data-cover="countActive.coverArt ?? ''"
+          <div data-chapter :data-idx="COUNT_BASE" :data-cover="artistArt(countActive) ?? ''"
             class="ch seen sticky top-0 flex h-dvh items-center overflow-hidden px-6 sm:px-12">
-            <CoverBackdrop :id="countActive.coverArt" :tint="0.42" />
+            <CoverBackdrop :id="artistArt(countActive)" :tint="0.42" />
 
             <div class="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden="true">
               <span :key="'ghost-' + countIdx" class="ghost-rank tabular">{{ countRank }}</span>
@@ -679,7 +680,7 @@ function pickFormat(id: CardFormat) {
 
             <div class="relative grid w-full items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
               <div class="flex flex-col items-start gap-7 sm:flex-row sm:items-center sm:gap-10">
-                <VinylHero :key="'art-' + countIdx" :id="countActive.coverArt" :name="cleanArtist(countActive.name)"
+                <VinylHero :key="'art-' + countIdx" :id="artistArt(countActive)" :name="cleanArtist(countActive.name)"
                   class="swap-art w-[46vw] max-w-[230px] flex-none sm:w-[26vh]" />
                 <div :key="'txt-' + countIdx" class="swap-txt min-w-0">
                   <div class="label label-over">
