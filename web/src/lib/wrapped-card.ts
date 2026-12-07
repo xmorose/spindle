@@ -242,6 +242,14 @@ function width(ctx: Ctx, s: string, t: Type): number {
   return w;
 }
 
+function descent(ctx: Ctx, s: string, t: Type): number {
+  ctx.save();
+  setType(ctx, t);
+  const d = ctx.measureText(s).actualBoundingBoxDescent;
+  ctx.restore();
+  return Math.max(0, d || 0);
+}
+
 function truncate(ctx: Ctx, s: string, max: number, t: Type): string {
   if (width(ctx, s, t) <= max) return s;
   let out = s;
@@ -641,7 +649,8 @@ export async function renderWrappedCard(data: WrappedCardData, format: CardForma
   const numberText = formatNumber(data.plays);
   const numberType = (): Type => ({ size: numberSize, weight: 900, tracking: -numberSize * 0.032 });
   while (width(ctx, numberText, numberType()) > innerW + numberSize * 0.05 && numberSize > 90) numberSize -= 6;
-  const numberY = subY - sp.sub.size * 1.45;
+  const numberDrop = descent(ctx, numberText, numberType());
+  const numberY = subY - Math.max(sp.sub.size * 1.45, sp.sub.size * 1.15 + numberDrop);
   const capTop = numberY - numberSize * 0.72;
   const kickerY = capTop - (story ? 44 : 36);
   const wallH = Math.min(H, Math.ceil(subY + 60));
@@ -655,7 +664,7 @@ export async function renderWrappedCard(data: WrappedCardData, format: CardForma
   const fieldBox: Box = { x: 0, y: colTop - 10, w: W, h: H - colTop + 10 };
   settle(ctx, numberBox, scheme);
   settle(ctx, fieldBox, scheme);
-  fitAccent(ctx, [{ x: PAD, y: capTop, w: width(ctx, numberText, numberType()), h: numberY - capTop }], scheme, 3);
+  fitAccent(ctx, [{ x: PAD, y: capTop, w: width(ctx, numberText, numberType()), h: numberY + numberDrop - capTop }], scheme, 3);
   fitAccent(ctx, [fieldBox], scheme, 4.5);
 
   const ink = scheme.ink;
