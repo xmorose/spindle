@@ -15,10 +15,15 @@ It sits behind a password, so it's fine to put on a real domain.
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/wrapped.png" alt="Year in review"><br><sub>Your year in review</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/wrapped.png" alt="Year in review"><br><sub>Wrapped, your year as a story you scroll through</sub></td>
     <td width="50%" align="center"><img src="docs/screenshots/artists.png" alt="Library browse"><br><sub>Browsing the library (artist view)</sub></td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="docs/screenshots/share-card.png" alt="Wrapped share card in post and story format" width="70%"><br>
+  <sub>Wrapped ends on a card you can download or share, as a 4:5 post or a 9:16 story</sub>
+</p>
 
 The accent recolors itself from the cover art, so each of these is a different shade.
 
@@ -31,7 +36,7 @@ The accent recolors itself from the cover art, so each of these is a different s
 - Pulse: a weekday by hour heatmap and a record-shaped listening clock
 - Sessions: your listening cut into actual sittings, newest or longest first
 - Recent: a plain feed of what you played, grouped by day
-- An all-time view and a Spotify-Wrapped style year page
+- An all-time view, and a Spotify-Wrapped style year you scroll through chapter by chapter. It ends on a share card built from your covers, sized for a post or a story
 - A built-in player, so you can actually play things without leaving the page. Queue, shuffle, repeat, volume, media keys, all streamed straight from Navidrome. Plays from it scrobble back to Navidrome too, so they show up in your stats like anything else
 - Share links: hand someone a track, an album, or your whole queue on a link that dies after 24 hours. The share page is rendered on the server, so it survives being opened inside Discord or Instagram's in-app browser
 - Search across your whole library
@@ -53,7 +58,7 @@ The ingest side is just a `POST /ingest` with a shared secret, so if you don't w
 
 It's one Docker image: the frontend gets built and served together with the API, and I publish it to `ghcr.io/xmorose/spindle` so you don't have to clone the repo or build anything. The easy path is a `docker compose` service sitting next to your Navidrome container, with your `navidrome.db` mounted (Spindle only ever reads it) and a shared secret between the plugin and the backend.
 
-You really just need two files next to each other — the example compose and the env template (copy them out of the repo, or paste them straight into something like Portainer):
+You really just need two files next to each other: the example compose and the env template (copy them out of the repo, or paste them straight into something like Portainer):
 
 ```bash
 cp docker-compose.example.yml docker-compose.yml   # edit the two CHANGE-ME lines
@@ -66,9 +71,9 @@ If you'd rather build it yourself, uncomment `build: .` in the compose and run w
 The full walkthrough (env vars, reverse proxy, Let's Encrypt) is in [docs/DEPLOY.md](docs/DEPLOY.md). The short version of what you need:
 
 - your Navidrome data dir mounted (Spindle opens the db read-only at the connection level) for metadata + cover art
-- `DEFAULT_USER` set to your Navidrome username — that's whose stats load first
+- `DEFAULT_USER` set to your Navidrome username (that's whose stats load first)
 - the scrobble plugin installed in Navidrome, pointed at the backend with a matching `INGEST_SECRET`
-- a login password — generate the hash with `docker run --rm ghcr.io/xmorose/spindle:latest node dist/auth/hash-cli.js "your passphrase"` (no clone needed; or `npm run hash-password` from a checkout)
+- a login password. Generate the hash with `docker run --rm ghcr.io/xmorose/spindle:latest node dist/auth/hash-cli.js "your passphrase"` (no clone needed; or `npm run hash-password` from a checkout)
 - `NAVIDROME_URL` / user / password if you want cover art, the in-app player, and share links
 
 Local dev is just `npm install` + `npm run dev` in `backend/` and `web/` (Vite proxies `/api` to the backend). You'll need Node 20+ and a copy of a `navidrome.db`.
@@ -127,4 +132,4 @@ Backend is Node, Fastify, better-sqlite3, and zod. Frontend is Vue 3, Vite, Tail
 
 ## Heads up
 
-This is a personal project built around my own setup, so it assumes a Navidrome instance you control. One password guards the whole thing rather than per-person logins, which means anyone who can get in can switch to any user's stats — fine for a household, not what you want for strangers. It runs great for me, but I'm not selling it as a polished product. If you self-host Navidrome and want your own stats, go for it, and PRs are welcome if you build something neat on top of it.
+This is a personal project built around my own setup, so it assumes a Navidrome instance you control. One password guards the whole thing rather than per-person logins, which means anyone who can get in can switch to any user's stats. Fine for a household, not what you want for strangers. It runs great for me, but I'm not selling it as a polished product. If you self-host Navidrome and want your own stats, go for it, and PRs are welcome if you build something neat on top of it.
