@@ -1,7 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import Database from "better-sqlite3";
-import { buildIndex, classify } from "./import/spotify.js";
-import type { NavTrack } from "./import/spotify.js";
+import { buildIndex, classify, loadNavTracks } from "./import/spotify.js";
 import { matchKey } from "./import/normalize.js";
 import { openStatsDb } from "./db/stats-db.js";
 import { EventStore } from "./events/store.js";
@@ -116,11 +115,7 @@ async function main() {
     fileMustExist: true,
   });
 
-  const tracks = navDb
-    .prepare(
-      "SELECT id, title, artist, duration FROM media_file"
-    )
-    .all() as NavTrack[];
+  const tracks = loadNavTracks(navDb);
 
   navDb.close();
 

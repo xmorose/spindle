@@ -1,8 +1,7 @@
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import Database from "better-sqlite3";
-import { buildIndex, classify, playedAt } from "./import/spotify.js";
-import type { NavTrack } from "./import/spotify.js";
+import { buildIndex, classify, playedAt, loadNavTracks } from "./import/spotify.js";
 import { openStatsDb } from "./db/stats-db.js";
 import { EventStore } from "./events/store.js";
 
@@ -104,7 +103,7 @@ async function main() {
   });
 
   const navDb = new Database(navidromePath, { readonly: true, fileMustExist: true });
-  const tracks = navDb.prepare("SELECT id, title, artist, duration FROM media_file").all() as NavTrack[];
+  const tracks = loadNavTracks(navDb);
   navDb.close();
 
   const index = buildIndex(tracks);

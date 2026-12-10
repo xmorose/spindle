@@ -1,4 +1,5 @@
-import { matchKey, normTitle, normArtist, fuzzyTitleKey } from "./normalize.js";
+import type { Database } from "better-sqlite3";
+import { matchKey, normTitle, normArtist, fuzzyTitleKey, isVersion } from "./normalize.js";
 
 export interface SpotifyPlay { ts: string; ms_played: number; track: string | null; artist: string | null; album: string | null; uri: string | null; }
 export interface NavTrack { id: string; title: string; artist: string; duration: number; path?: string; }
@@ -24,6 +25,14 @@ export interface ImportReport {
 }
 
 export function playedAt(ts: string): number { return Math.floor(Date.parse(ts) / 1000); }
+
+export function loadNavTracks(db: Database, withPath = false): NavTrack[] {
+  const cols = (db.prepare("PRAGMA table_info(media_file)").all() as { name: string }[]).map((c) => c.name);
+  const subtitle = cols.includes("tags") ? "COALESCE(json_extract(tags,'$.subtitle[0].value'),'')" : "''";
+  const rows = db.prepare(`SELECT id, title, artist, duration${withPath ? ", path" : ""}, ${subtitle} AS subtitle FROM media_file`)
+    .all() as (NavTrack & { subtitle: string })[];
+  return rows.map(({ subtitle: sub, ...t }) => (sub && isVersion(sub) ? { ...t, title: `${t.title} (${sub})` } : t));
+}
 
 function firstArtist(s: string): string { return s.split(",")[0]; }
 

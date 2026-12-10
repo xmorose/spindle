@@ -36,6 +36,10 @@ function versionOf(part: string): string | null {
   return KINDS.find((k) => new RegExp(`\\b${k}\\b`).test(w)) ?? w;
 }
 
+export function isVersion(s: string): boolean {
+  return versionOf(base(s)) !== null;
+}
+
 export function normTitle(s: string): string {
   const b = base(s);
   if (/^untitled\s*[([]/.test(b)) return words(b);

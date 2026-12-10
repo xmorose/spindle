@@ -1,8 +1,7 @@
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import Database from "better-sqlite3";
-import { buildIndex, matchPlaylist } from "./import/spotify.js";
-import type { NavTrack } from "./import/spotify.js";
+import { buildIndex, matchPlaylist, loadNavTracks } from "./import/spotify.js";
 
 interface RawPlaylist { name?: string; items?: ({ track?: { trackName?: string; artistName?: string } | null } | null)[]; }
 
@@ -37,7 +36,7 @@ const playlists: RawPlaylist[] = files.flatMap((f) => {
 });
 
 const db = new Database(navPath, { readonly: true, fileMustExist: true });
-const tracks = db.prepare("SELECT id,title,artist,duration,path FROM media_file").all() as NavTrack[];
+const tracks = loadNavTracks(db, true);
 db.close();
 const index = buildIndex(tracks);
 
