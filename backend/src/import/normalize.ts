@@ -20,19 +20,39 @@ export function normArtist(s: string): string {
   return base(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+const VERSION = /\b(remix|edit|mix|version|acoustic|live|bootleg|vip|instrumental|extended|radio|slowed|reverb|sped|flip)\b/;
+const NOISE = /^(feat|ft|featuring|with|prod)\b|\bremaster(ed)?\b|^(radio (edit|version|mix)|original (mix|version)|extended (mix|version)|extended|album version|single version)$/;
+const REWORK = /\b(remix|edit|mix|bootleg|vip|flip)\b/;
+const KINDS = ["live", "acoustic", "instrumental", "slowed", "sped"];
+
+function words(s: string): string {
+  return s.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function versionOf(part: string): string | null {
+  const w = words(part.replace(/\s(feat|ft|featuring)\.?\s.*$/, ""));
+  if (!VERSION.test(w) || NOISE.test(w)) return null;
+  if (REWORK.test(w)) return w;
+  return KINDS.find((k) => new RegExp(`\\b${k}\\b`).test(w)) ?? w;
+}
+
 export function normTitle(s: string): string {
   const b = base(s);
-  if (/^untitled\s*[([]/.test(b)) {
-    return b.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (/^untitled\s*[([]/.test(b)) return words(b);
+  const tags: string[] = [];
+  const [head, ...tail] = b
+    .replace(/[([]([^)\]]*)[)\]]/g, (m, inner: string) => {
+      const v = versionOf(inner);
+      if (v) tags.push(v);
+      return v || NOISE.test(words(inner)) ? " " : m;
+    })
+    .split(/\s-\s/);
+  for (const part of tail) {
+    const v = versionOf(part);
+    if (v) tags.push(v);
   }
-  return b
-    .replace(/[([]\s*(feat|ft|featuring|with|prod)\.?[^)\]]*[)\]]/g, " ")
-    .replace(/[([][^)\]]*\b(remix|edit|mix|version|acoustic|live|remaster(ed)?|bootleg|vip|instrumental|extended|radio|slowed|reverb|sped|flip)\b[^)\]]*[)\]]/g, " ")
-    .replace(/\s(feat|ft|featuring)\.?\s.*$/, "")
-    .replace(/\s-\s.*$/, "")
-    .replace(/\s\+.*$/, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+  const title = head.replace(/\s(feat|ft|featuring)\.?\s.*$/, "").replace(/\s\+.*$/, "");
+  return words([title, ...tags.sort()].join(" "));
 }
 
 export function fuzzyTitleKey(s: string): string {
