@@ -37,6 +37,13 @@ function artistForms(s: string): Set<string> {
   return forms;
 }
 
+function featForms(title: string): Set<string> {
+  const forms = new Set<string>();
+  const re = /[([]\s*(?:feat|ft|featuring|with)\.?\s+([^)\]]+)[)\]]|\s(?:feat|ft|featuring)\.?\s+(.+?)(?=\s-\s|[([]|$)/gi;
+  for (const m of title.matchAll(re)) for (const a of artistForms(m[1] ?? m[2])) forms.add(a);
+  return forms;
+}
+
 export function buildIndex(tracks: NavTrack[]): NavIndex {
   const byKey = new Map<string, NavTrack>();
   const byTitle = new Map<string, NavTrack[]>();
@@ -63,6 +70,13 @@ export function buildIndex(tracks: NavTrack[]): NavIndex {
   }
   for (const t of tracks) {
     const nt = normTitle(t.title);
+    for (const a of featForms(t.title)) {
+      const k = `${a} ${nt}`;
+      if (!byKey.has(k)) byKey.set(k, t);
+    }
+  }
+  for (const t of tracks) {
+    const nt = normTitle(t.title);
     if (nt && !byKey.has(nt)) byKey.set(nt, t);
   }
   return { byKey, byTitle, byFuzzyTitle };
@@ -81,7 +95,7 @@ export function matchDetailed(index: NavIndex, artist: string, title: string): {
   if (!fuzzy) return null;
   const wanted = artistForms(artist);
   const hit = fuzzy.find((t) => {
-    for (const a of artistForms(t.artist)) if (wanted.has(a)) return true;
+    for (const a of [...artistForms(t.artist), ...featForms(t.title)]) if (wanted.has(a)) return true;
     return false;
   });
   return hit ? { track: hit, tier: "fuzzy" } : null;
