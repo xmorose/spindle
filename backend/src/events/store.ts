@@ -40,6 +40,15 @@ export class EventStore {
     return run(events);
   }
 
+  replaceImport(events: { played_at: number; nd_track_id: string }[], user: string, playedAts: number[]): { removed: number; inserted: number } {
+    const del = this.db.prepare("DELETE FROM play_events WHERE source='import' AND user=? AND played_at=?");
+    return this.db.transaction(() => {
+      let removed = 0;
+      for (const at of new Set(playedAts)) removed += del.run(user, at).changes;
+      return { removed, inserted: this.insertImport(events, user) };
+    })();
+  }
+
   count(): number {
     return (this.db.prepare("SELECT COUNT(*) AS n FROM play_events").get() as { n: number }).n;
   }

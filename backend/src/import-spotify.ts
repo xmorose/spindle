@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import Database from "better-sqlite3";
-import { buildIndex, classify } from "./import/spotify.js";
+import { buildIndex, classify, playedAt } from "./import/spotify.js";
 import type { NavTrack } from "./import/spotify.js";
 import { openStatsDb } from "./db/stats-db.js";
 import { EventStore } from "./events/store.js";
@@ -138,9 +138,11 @@ async function main() {
   if (cfg.commit && statsPath) {
     const statsDb = openStatsDb(statsPath);
     const store = new EventStore(statsDb);
-    inserted = store.insertImport(report.events, cfg.user);
+    const stamps = plays.map((p) => playedAt(p.ts)).filter(Number.isFinite);
+    const result = store.replaceImport(report.events, cfg.user, stamps);
+    inserted = result.inserted;
     duplicates = report.events.length - inserted;
-    insertedLine = `  Inserted: ${inserted}  / duplicates skipped: ${duplicates}`;
+    insertedLine = `  Inserted: ${inserted}  / duplicates skipped: ${duplicates}  / replaced from earlier imports: ${result.removed}`;
     lines.push(insertedLine);
     statsDb.close();
   } else {

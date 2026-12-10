@@ -23,6 +23,8 @@ export interface ImportReport {
   matchedSeconds: number;
 }
 
+export function playedAt(ts: string): number { return Math.floor(Date.parse(ts) / 1000); }
+
 function firstArtist(s: string): string { return s.split(",")[0]; }
 
 function artistForms(s: string): Set<string> {
@@ -114,7 +116,7 @@ export function classify(plays: SpotifyPlay[], index: NavIndex, thresholdMs: num
     a.plays++; map.set(key, a);
   };
   const record = (nav: NavTrack, ts: string) => {
-    const at = Math.floor(Date.parse(ts) / 1000);
+    const at = playedAt(ts);
     r.events.push({ played_at: at, nd_track_id: nav.id });
     r.matchedSeconds += nav.duration;
     if (r.firstTs === null || at < r.firstTs) r.firstTs = at;
