@@ -13,6 +13,7 @@ import { computeTimeseries, type Bucketing } from "../stats/timeseries.js";
 import { computeSessions } from "../stats/sessions.js";
 import { recentPlays } from "../stats/recent.js";
 import { computeFlow } from "../stats/flow.js";
+import { isValidZone, type TzArg } from "../stats/tz.js";
 
 const flowQuery = z.object({
   group: z.enum(["artist", "album", "genre"]).default("artist"),
@@ -39,6 +40,7 @@ interface Q extends TimeframeQuery {
   user?: string;
   bucket?: Bucketing;
   tz?: string;
+  zone?: string;
 }
 
 export function registerStats(app: FastifyInstance, o: Opts): void {
@@ -48,7 +50,13 @@ export function registerStats(app: FastifyInstance, o: Opts): void {
   function user(q: Q) { return q.user ?? o.defaultUser; }
   function sort(q: Q): Sort { return q.sort === "time" ? "time" : "plays"; }
   function limit(q: Q) { return Math.min(Number(q.limit ?? 50), 200); }
-  function tz(q: Q) { const n = Number(q.tz); return Number.isFinite(n) ? Math.max(-50400, Math.min(50400, Math.trunc(n))) : 0; }
+  // Prefer the IANA zone so each play gets the offset of its own date (summer
+  // vs winter time); fall back to the fixed `tz` offset older clients send.
+  function tz(q: Q): TzArg {
+    if (typeof q.zone === "string" && isValidZone(q.zone)) return q.zone;
+    const n = Number(q.tz);
+    return Number.isFinite(n) ? Math.max(-50400, Math.min(50400, Math.trunc(n))) : 0;
+  }
   function agg(q: Q, t: Timeframe) {
     return o.cache.get(key(["agg", user(q), t]), () => buildPlayAggregate(o.statsDb, o.reader, t, user(q)));
   }

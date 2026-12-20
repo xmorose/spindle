@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter, useRoute } from "vue-router";
-import { api, coverUrl, dayWindow, tzOffsetSeconds } from "@/api/client";
+import { api, coverUrl, dayWindow, localMidnight, offsetAt } from "@/api/client";
 import { useUserStore } from "@/stores/user";
 import { usePlayerStore } from "@/stores/player";
 import { useCoverAccent } from "@/composables/useCoverAccent";
@@ -21,8 +21,8 @@ const player = usePlayerStore();
 
 const route = useRoute();
 const nowTs = Math.floor(Date.now() / 1000);
-const onGrid = (ts: number) => new Date((ts + tzOffsetSeconds) * 1000);
-const gridStart = (y: number, m: number) => Date.UTC(y, m, 1) / 1000 - tzOffsetSeconds;
+const onGrid = (ts: number) => new Date((ts + offsetAt(ts)) * 1000);
+const gridStart = (y: number, m: number) => localMidnight(y, m, 1);
 const gridDay = (ts: number, opts: Intl.DateTimeFormatOptions) => onGrid(ts).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
 const thisYear = onGrid(nowTs).getUTCFullYear();
 const year = computed(() => {
