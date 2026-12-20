@@ -2,6 +2,7 @@ import type { Database } from "better-sqlite3";
 import type { ArtistRef, NavidromeReader, TrackMeta } from "../db/navidrome-db.js";
 import type { Timeframe } from "./timeframe.js";
 import type { Bucketing } from "./timeseries.js";
+import { offsetAt, registerTzFunction, wallToUtc, type TzArg } from "./tz.js";
 
 export type FlowGroup = "artist" | "album" | "genre";
 
@@ -37,7 +38,8 @@ export interface FlowOptions {
   bucket: Bucketing | "auto";
   sort: "plays" | "time";
   limit: number;
-  offset?: number;
+  /** Fixed offset in seconds, or an IANA zone. */
+  offset?: TzArg;
   compact?: boolean;
   focus?: string;
 }
@@ -82,20 +84,20 @@ const DAY = 86400;
 const UNKNOWN_ID = "__unknown";
 const OTHER_ID = "__other";
 
-export function flowBucketStart(timestamp: number, bucket: Bucketing, offset: number): number {
-  const date = new Date((timestamp + offset) * 1000);
+export function flowBucketStart(timestamp: number, bucket: Bucketing, offset: TzArg): number {
+  const date = new Date((timestamp + offsetAt(offset, timestamp)) * 1000);
   date.setUTCHours(0, 0, 0, 0);
   if (bucket === "month") date.setUTCDate(1);
   if (bucket === "week") date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
-  return date.getTime() / 1000 - offset;
+  return wallToUtc(offset, date.getTime() / 1000);
 }
 
-export function nextFlowBucket(timestamp: number, bucket: Bucketing, offset: number): number {
-  if (bucket === "day") return timestamp + DAY;
-  if (bucket === "week") return timestamp + 7 * DAY;
-  const date = new Date((timestamp + offset) * 1000);
-  date.setUTCMonth(date.getUTCMonth() + 1);
-  return date.getTime() / 1000 - offset;
+export function nextFlowBucket(timestamp: number, bucket: Bucketing, offset: TzArg): number {
+  const date = new Date((timestamp + offsetAt(offset, timestamp)) * 1000);
+  if (bucket === "day") date.setUTCDate(date.getUTCDate() + 1);
+  else if (bucket === "week") date.setUTCDate(date.getUTCDate() + 7);
+  else date.setUTCMonth(date.getUTCMonth() + 1);
+  return wallToUtc(offset, date.getTime() / 1000);
 }
 
 function chooseBucket(requested: Bucketing | "auto", days: number, compact: boolean): Bucketing {
@@ -128,6 +130,7 @@ function topCover(covers: Map<string, number>): string | null {
 export function computeFlow(db: Database, reader: NavidromeReader, timeframe: Timeframe, opts: FlowOptions): FlowData {
   const { user, group, sort, limit, offset = 0, compact = false, focus } = opts;
   const spec = GROUPS[group];
+  registerTzFunction(db);
   const { first } = db.prepare(`SELECT MIN(played_at) AS first FROM counted_plays
     WHERE user=? AND source<>'baseline' AND played_at BETWEEN ? AND ?`)
     .get(user, timeframe.fromTs, timeframe.toTs) as { first: number | null };
@@ -144,7 +147,7 @@ export function computeFlow(db: Database, reader: NavidromeReader, timeframe: Ti
     result.ends.push(nextFlowBucket(at, bucket, offset) - 1);
   }
 
-  const rows = db.prepare(`SELECT CAST((played_at + ?) / 86400 AS INTEGER) AS day, nd_track_id, COUNT(*) AS plays
+  const rows = db.prepare(`SELECT CAST((played_at + tzoff(played_at, ?)) / 86400 AS INTEGER) AS day, nd_track_id, COUNT(*) AS plays
     FROM counted_plays WHERE user=? AND source<>'baseline' AND played_at BETWEEN ? AND ?
     GROUP BY day, nd_track_id`).all(offset, user, from, to) as Row[];
   const meta = reader.tracksById([...new Set(rows.map((r) => r.nd_track_id))]);
@@ -187,7 +190,7 @@ export function computeFlow(db: Database, reader: NavidromeReader, timeframe: Ti
       };
       groups.set(id, agg);
     }
-    const at = flowBucketStart(row.day * DAY - offset, bucket, offset);
+    const at = flowBucketStart(wallToUtc(offset, row.day * DAY), bucket, offset);
     const point = agg.points.get(at) ?? { plays: 0, seconds: 0 };
     point.plays += plays;
     point.seconds += seconds;

@@ -14,11 +14,29 @@ export class AuthError extends ApiError {
 let currentUser: string | undefined;
 export function setCurrentUser(u?: string): void { currentUser = u || undefined; }
 
+/** Offset (seconds) right now. Older backends only understand this one. */
 export const tzOffsetSeconds = -new Date().getTimezoneOffset() * 60;
 
+/** The browser's IANA zone, so the backend can apply summer/winter time per play. */
+export const timeZone = (() => {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; }
+})();
+
+/** Offset (seconds) that applied at a given moment, daylight saving included. */
+export function offsetAt(ts: number): number {
+  return -new Date(ts * 1000).getTimezoneOffset() * 60;
+}
+
+/** UTC timestamp of local midnight on the given calendar date. */
+export function localMidnight(year: number, month: number, day: number): number {
+  return new Date(year, month, day).getTime() / 1000;
+}
+
+/** Real start/end of a local calendar day; days are 23 or 25 hours long when the clocks change. */
 export function dayWindow(dayIndex: number): { from: number; to: number } {
-  const from = dayIndex * 86400 - tzOffsetSeconds;
-  return { from, to: from + 86400 };
+  const d = new Date(dayIndex * 86_400_000);
+  const y = d.getUTCFullYear(), m = d.getUTCMonth(), day = d.getUTCDate();
+  return { from: localMidnight(y, m, day), to: localMidnight(y, m, day + 1) };
 }
 
 function qs(params: RangeParams | FlowParams = {}): string {
@@ -26,6 +44,7 @@ function qs(params: RangeParams | FlowParams = {}): string {
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) sp.set(k, String(v));
   if (currentUser && !sp.has("user")) sp.set("user", currentUser);
   if (!sp.has("tz")) sp.set("tz", String(tzOffsetSeconds));
+  if (timeZone && !sp.has("zone")) sp.set("zone", timeZone);
   const s = sp.toString();
   return s ? `?${s}` : "";
 }
