@@ -91,7 +91,7 @@ export function wallToUtc(tz: TzArg, wall: number): number {
   if (typeof tz === "number") return wall - tz;
   let ts = wall - offsetAt(tz, wall);
   ts = wall - offsetAt(tz, ts);
-  return ts;
+  return ts + offsetAt(tz, ts) < wall ? wall - offsetAt(tz, wall - DAY) : ts;
 }
 
 const registered = new WeakSet<Database>();
