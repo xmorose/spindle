@@ -50,8 +50,6 @@ export function registerStats(app: FastifyInstance, o: Opts): void {
   function user(q: Q) { return q.user ?? o.defaultUser; }
   function sort(q: Q): Sort { return q.sort === "time" ? "time" : "plays"; }
   function limit(q: Q) { return Math.min(Number(q.limit ?? 50), 200); }
-  // Prefer the IANA zone so each play gets the offset of its own date (summer
-  // vs winter time); fall back to the fixed `tz` offset older clients send.
   function tz(q: Q): TzArg {
     if (typeof q.zone === "string" && isValidZone(q.zone)) return q.zone;
     const n = Number(q.tz);
