@@ -94,6 +94,7 @@ export function flowBucketStart(timestamp: number, bucket: Bucketing, offset: Tz
 
 export function nextFlowBucket(timestamp: number, bucket: Bucketing, offset: TzArg): number {
   const date = new Date((timestamp + offsetAt(offset, timestamp)) * 1000);
+  date.setUTCHours(0, 0, 0, 0);
   if (bucket === "day") date.setUTCDate(date.getUTCDate() + 1);
   else if (bucket === "week") date.setUTCDate(date.getUTCDate() + 7);
   else date.setUTCMonth(date.getUTCMonth() + 1);

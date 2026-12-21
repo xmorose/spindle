@@ -52,3 +52,20 @@ test("flow day buckets start at local midnight across the spring change", () => 
   const month = flowBucketStart(utc("2025-07-20T12:00:00Z"), "month", MADRID);
   assert.equal(month, utc("2025-06-30T22:00:00Z"));
 });
+
+test("flow day buckets stay on local days when the clock jumps at midnight", () => {
+  const santiago = "America/Santiago";
+  const before = flowBucketStart(utc("2026-09-05T12:00:00Z"), "day", santiago);
+  const jump = nextFlowBucket(before, "day", santiago);
+  const after = nextFlowBucket(jump, "day", santiago);
+  assert.equal(before, utc("2026-09-05T04:00:00Z"));
+  assert.equal(jump, utc("2026-09-06T04:00:00Z"));
+  assert.equal(after, utc("2026-09-07T03:00:00Z"));
+  assert.equal(flowBucketStart(utc("2026-09-06T12:00:00Z"), "day", santiago), jump);
+  assert.equal(flowBucketStart(wallToUtc(santiago, utc("2026-09-06T00:00:00Z")), "day", santiago), jump);
+
+  const azores = "Atlantic/Azores";
+  const spring = flowBucketStart(utc("2026-03-29T12:00:00Z"), "day", azores);
+  assert.equal(spring, utc("2026-03-29T01:00:00Z"));
+  assert.equal(nextFlowBucket(spring, "day", azores), utc("2026-03-30T00:00:00Z"));
+});
