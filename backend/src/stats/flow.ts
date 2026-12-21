@@ -38,7 +38,6 @@ export interface FlowOptions {
   bucket: Bucketing | "auto";
   sort: "plays" | "time";
   limit: number;
-  /** Fixed offset in seconds, or an IANA zone. */
   offset?: TzArg;
   compact?: boolean;
   focus?: string;

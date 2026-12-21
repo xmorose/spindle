@@ -1,17 +1,9 @@
 import type { Database } from "better-sqlite3";
 
-/**
- * How to turn a UTC timestamp into wall-clock time.
- *
- * A number is a fixed offset in seconds (the old `tz=` behaviour). A string is
- * an IANA zone such as "Europe/Madrid", and the offset is worked out for each
- * play, so a July play is read in summer time even when you look at it in
- * December.
- */
 export type TzArg = number | string;
 
 const MAX_OFFSET = 14 * 3600;
-const STEP = 900; // every real-world offset change lands on a quarter hour
+const STEP = 900;
 
 const formatters = new Map<string, Intl.DateTimeFormat | null>();
 const offsetCache = new Map<string, Map<number, number>>();
@@ -34,7 +26,6 @@ function formatter(zone: string): Intl.DateTimeFormat | null {
   return f;
 }
 
-/** True if the runtime knows this IANA zone. */
 export function isValidZone(zone: string): boolean {
   return zone.length > 0 && zone.length <= 64 && formatter(zone) !== null;
 }
@@ -49,7 +40,6 @@ function rawOffset(f: Intl.DateTimeFormat, at: number): number {
 }
 
 const DAY = 86400;
-// Per zone: offset for each UTC day, or NaN when the offset changes during it.
 const dayCache = new Map<string, Map<number, number>>();
 
 function zoneOffset(zone: string, ts: number): number {
@@ -60,7 +50,6 @@ function zoneOffset(zone: string, ts: number): number {
   const day = Math.floor(ts / DAY);
   let whole = days.get(day);
   if (whole === undefined) {
-    // Offsets change at most once a day, so equal ends mean one offset all day.
     const a = rawOffset(f, day * DAY);
     whole = a === rawOffset(f, (day + 1) * DAY - 1) ? a : NaN;
     if (days.size > 100_000) days.clear();
@@ -68,7 +57,6 @@ function zoneOffset(zone: string, ts: number): number {
   }
   if (!Number.isNaN(whole)) return whole;
 
-  // The day the clocks change: resolve to the quarter hour.
   let slots = offsetCache.get(zone);
   if (!slots) offsetCache.set(zone, (slots = new Map()));
   const slot = Math.floor(ts / STEP);
@@ -81,12 +69,10 @@ function zoneOffset(zone: string, ts: number): number {
   return off;
 }
 
-/** Offset in seconds to add to a UTC timestamp to get wall-clock time. */
 export function offsetAt(tz: TzArg, ts: number): number {
   return typeof tz === "number" ? tz : zoneOffset(tz, ts);
 }
 
-/** UTC timestamp for a wall-clock time expressed as seconds since the epoch. */
 export function wallToUtc(tz: TzArg, wall: number): number {
   if (typeof tz === "number") return wall - tz;
   let ts = wall - offsetAt(tz, wall);
@@ -96,10 +82,6 @@ export function wallToUtc(tz: TzArg, wall: number): number {
 
 const registered = new WeakSet<Database>();
 
-/**
- * Registers `tzoff(ts, tz)` on the connection so queries can shift each play
- * by the offset that applied when it happened.
- */
 export function registerTzFunction(db: Database): void {
   if (registered.has(db)) return;
   db.function("tzoff", { deterministic: true }, (ts: unknown, tz: unknown) => {
