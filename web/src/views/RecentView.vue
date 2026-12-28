@@ -3,7 +3,7 @@ import { ref, computed, watch, onUnmounted } from "vue";
 import { storeToRefs } from "pinia";
 import { api } from "@/api/client";
 import { useUserStore } from "@/stores/user";
-import { cleanArtist, formatTimeOfDay, formatDayLabel } from "@/lib/format";
+import { cleanArtist, formatTimeOfDay, formatDayLabel, is12Hour } from "@/lib/format";
 import type { RecentPlay } from "@/api/types";
 import { usePlayerStore, type PlayerTrack } from "@/stores/player";
 import ArtistLinks from "@/components/ArtistLinks.vue";
@@ -110,7 +110,7 @@ function isCurrent(p: RecentPlay) { return player.current?.id === p.id; }
             class="group flex cursor-pointer items-stretch gap-3 rounded-r-lg transition-colors hover:bg-surface"
             @click="playFrom(item.i)"
           >
-            <span class="tabular w-11 flex-none self-center text-right text-[11px] text-faint">{{ formatTimeOfDay(item.play.playedAt) }}</span>
+            <span class="tabular flex-none self-center text-right text-[11px] text-faint" :class="is12Hour() ? 'w-14' : 'w-11'">{{ formatTimeOfDay(item.play.playedAt) }}</span>
             <span class="w-px flex-none" :style="{ background: isCurrent(item.play) ? 'var(--accent)' : 'var(--color-line)', opacity: isCurrent(item.play) ? 0.9 : 0.45 }" />
             <div class="flex min-w-0 flex-1 items-center gap-3 py-2 pl-3.5 pr-2">
               <div class="relative h-10 w-10 flex-none">

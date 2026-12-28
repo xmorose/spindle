@@ -47,6 +47,7 @@ export async function bootApp(env?: Record<string, string | undefined>): Promise
     sessionGapMinutes: cfg.sessionGapMinutes,
     defaultUser: cfg.defaultUser,
     trustProxy: cfg.trustProxy,
+    timeFormat: cfg.timeFormat,
     auth: cfg.auth,
     cover: cfg.cover,
     webDir: cfg.webDir,

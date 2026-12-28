@@ -1,4 +1,4 @@
-import { formatNumber } from "./format";
+import { formatHour, formatNumber, is12Hour } from "./format";
 import { pickPalette, rgbToOklch, type Oklch } from "./accent";
 
 export type CardFormat = "feed" | "story";
@@ -476,9 +476,14 @@ function glue(s: string): string {
   return s.replace(/ /g, String.fromCharCode(160));
 }
 
+function clockMoment(hour: number): string {
+  const an = is12Hour() && (hour % 12 === 8 || hour % 12 === 11);
+  return `${an ? "An" : "A"} ${formatHour(hour)} listener`;
+}
+
 function pickMoments(d: WrappedCardData): Moment[] {
   const out: Moment[] = [];
-  if (d.peakHour !== null && d.hourly.some((v) => v > 0)) out.push({ text: `A ${String(d.peakHour).padStart(2, "0")}:00 listener`, clock: true });
+  if (d.peakHour !== null && d.hourly.some((v) => v > 0)) out.push({ text: clockMoment(d.peakHour), clock: true });
   if (d.peakDay) out.push({ text: `Peaked on ${glue(d.peakDay)}`, clock: false });
   if (d.loudestMonth) out.push({ text: `Loudest in ${d.loudestMonth.month}, with ${d.loudestMonth.artist}`, clock: false });
   if (d.longest) out.push({ text: `${glue(d.longest.duration)} straight on ${glue(d.longest.date)}`, clock: false });

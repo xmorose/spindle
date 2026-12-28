@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { api } from "@/api/client";
 import { useRangedResource } from "@/composables/useRangedResource";
 import { hourlyFromHeatmap, peakHour, quietHour, dayParts, weekdayFromHeatmap, streaks } from "@/lib/stats";
-import { formatNumber, formatDuration } from "@/lib/format";
+import { formatNumber, formatDuration, formatHour } from "@/lib/format";
 import Heatmap from "@/components/charts/Heatmap.vue";
 import RadialClock from "@/components/charts/RadialClock.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
@@ -47,7 +47,6 @@ const longestSession = computed(() => Math.max(0, ...sessionList.value.map((s) =
 
 const firstLoad = computed(() => heat.loading.value && heat.data.value === null);
 const isEmpty = computed(() => !heat.loading.value && cells.value.length === 0);
-const hh = (n: number) => String(n).padStart(2, "0") + ":00";
 </script>
 
 <template>
@@ -77,9 +76,9 @@ const hh = (n: number) => String(n).padStart(2, "0") + ":00";
 
         <div class="min-w-0 flex-1">
           <div class="label">Peak listening</div>
-          <div class="tabular mt-2 text-6xl font-black leading-[0.85] tracking-tight sm:text-7xl" :style="{ color: 'var(--accent)' }">{{ hh(peak) }}</div>
+          <div class="tabular mt-2 text-6xl font-black leading-[0.85] tracking-tight sm:text-7xl" :style="{ color: 'var(--accent)' }">{{ formatHour(peak) }}</div>
           <p class="mt-4 max-w-[42ch] text-sm text-muted">
-            Most of your listening lands in the {{ topPart.label.toLowerCase() }}. Your quietest hour is {{ hh(quiet) }}.
+            Most of your listening lands in the {{ topPart.label.toLowerCase() }}. Your quietest hour is {{ formatHour(quiet) }}.
           </p>
 
           <div class="mt-8 flex flex-col gap-3">

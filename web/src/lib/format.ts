@@ -1,3 +1,29 @@
+import type { TimeFormat } from "@/api/types";
+
+let timeFormat: TimeFormat = "24h";
+
+export function setTimeFormat(f: TimeFormat): void {
+  timeFormat = f;
+}
+
+export function is12Hour(): boolean {
+  return timeFormat === "12h";
+}
+
+function meridiem(hour: number): string {
+  return `\u00a0${hour < 12 ? "AM" : "PM"}`;
+}
+
+export function formatHour(hour: number): string {
+  if (is12Hour()) return `${hour % 12 || 12}${meridiem(hour)}`;
+  return `${String(hour).padStart(2, "0")}:00`;
+}
+
+export function formatHourShort(hour: number): string {
+  if (is12Hour()) return `${hour % 12 || 12}${hour < 12 ? "a" : "p"}`;
+  return String(hour).padStart(2, "0");
+}
+
 export function formatDuration(seconds: number): string {
   const totalMin = Math.floor(seconds / 60);
   const h = Math.floor(totalMin / 60);
@@ -26,7 +52,9 @@ export function formatDate(unixSeconds: number | null): string {
 
 export function formatTimeOfDay(unixSeconds: number): string {
   const d = new Date(unixSeconds * 1000);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const minutes = String(d.getMinutes()).padStart(2, "0");
+  if (is12Hour()) return `${d.getHours() % 12 || 12}:${minutes}${meridiem(d.getHours())}`;
+  return `${String(d.getHours()).padStart(2, "0")}:${minutes}`;
 }
 
 export function formatDayLabel(unixSeconds: number, nowMs: number = Date.now()): string {

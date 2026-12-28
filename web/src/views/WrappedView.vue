@@ -6,7 +6,7 @@ import { api, coverUrl, dayWindow, localMidnight, offsetAt } from "@/api/client"
 import { useUserStore } from "@/stores/user";
 import { usePlayerStore } from "@/stores/player";
 import { useCoverAccent } from "@/composables/useCoverAccent";
-import { formatNumber, formatDuration, cleanArtist, NO_VALUE } from "@/lib/format";
+import { formatNumber, formatDuration, formatHour, cleanArtist, NO_VALUE } from "@/lib/format";
 import { hourlyFromHeatmap, peakHour } from "@/lib/stats";
 import { renderWrappedCard, downloadCard, cardBlob, cardFileName, type CardFormat, type WrappedCardData } from "@/lib/wrapped-card";
 import type { Totals, ArtistTop, TrackTop, GenreTop, TimePoint, Session, EntityDetail } from "@/api/types";
@@ -609,7 +609,7 @@ function pickFormat(id: CardFormat) {
             <div class="min-w-0">
               <div class="label">Your listening clock</div>
               <div v-if="peak !== null" class="tabular mt-3 text-[clamp(3.5rem,11vw,8rem)] font-black leading-[0.85] tracking-tight"
-                :style="{ color: 'var(--accent)' }">{{ String(peak).padStart(2, '0') }}:00</div>
+                :style="{ color: 'var(--accent)' }">{{ formatHour(peak) }}</div>
               <p class="mt-4 max-w-[36ch] text-sm text-muted sm:text-base">
                 Every hour of the day, sized by how much you played in it. Yours peaks
                 {{ peak !== null && peak >= 5 && peak < 12 ? 'in the morning' : peak !== null && peak < 17 ? 'in the afternoon' : peak !== null && peak < 22 ? 'in the evening' : 'late' }}.

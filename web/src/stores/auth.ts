@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { api } from "@/api/client";
+import { setTimeFormat } from "@/lib/format";
 
 export const useAuthStore = defineStore("auth", () => {
   const authenticated = ref(false);
@@ -8,7 +9,8 @@ export const useAuthStore = defineStore("auth", () => {
 
   async function checkAuth(): Promise<void> {
     try {
-      const { authenticated: a } = await api.me();
+      const { authenticated: a, timeFormat } = await api.me();
+      setTimeFormat(timeFormat ?? "24h");
       authenticated.value = a;
     } catch {
       authenticated.value = false;

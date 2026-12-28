@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { formatHour, formatHourShort, is12Hour } from "@/lib/format";
 
 const props = withDefaults(
   defineProps<{ hours: number[]; stagger?: number; labelStep?: number; peak?: number | null }>(),
@@ -31,7 +32,7 @@ const labels = computed(() => {
   for (let hh = 0; hh < 24; hh += step) {
     const a = (hh / 24) * 2 * Math.PI - Math.PI / 2;
     const r = INNER + MAXLEN + 13;
-    out.push({ t: String(hh).padStart(2, "0"), x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r + 3 });
+    out.push({ t: formatHourShort(hh), x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r + 3 });
   }
   return out;
 });
@@ -60,7 +61,7 @@ const tip = computed(() => {
 
 <template>
   <div class="relative">
-    <svg viewBox="0 0 200 200" class="block" @pointermove="onMove" @pointerleave="hover = null">
+    <svg viewBox="0 0 200 200" :class="['block', { 'overflow-visible': is12Hour() }]" @pointermove="onMove" @pointerleave="hover = null">
       <circle :cx="CX" :cy="CY" :r="INNER - 4" fill="none" stroke="var(--color-line)" stroke-width="1" />
       <circle class="spindle" :cx="CX" :cy="CY" r="3.5" fill="var(--accent)" />
       <line v-for="(s, i) in spokes" :key="clockKey + '-' + i" class="spoke" pathLength="1"
@@ -75,7 +76,7 @@ const tip = computed(() => {
 
     <div v-if="tip" class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-line bg-surface-2 px-2 py-1 text-center shadow-lg"
       :style="{ left: tip.leftPct + '%', top: tip.topPct + '%' }">
-      <div class="tabular text-xs font-bold">{{ String(tip.h).padStart(2, '0') }}:00</div>
+      <div class="tabular text-xs font-bold">{{ formatHour(tip.h) }}</div>
       <div class="tabular text-[10px] text-faint">{{ tip.v }} {{ tip.v === 1 ? 'play' : 'plays' }}</div>
     </div>
   </div>

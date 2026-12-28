@@ -1,3 +1,5 @@
+export type TimeFormat = "12h" | "24h";
+
 export interface AuthConfig {
   passwordHash: string;
   sessionSecret: string;
@@ -23,6 +25,7 @@ export interface Config {
   trustProxy: boolean;
   excludeBaselineWhenImported: boolean;
   artistImages: boolean;
+  timeFormat: TimeFormat;
   auth?: AuthConfig;
   cover?: CoverConfig;
   webDir?: string;
@@ -36,6 +39,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
 
   const sessionDays = env.SESSION_DAYS !== undefined ? Number(env.SESSION_DAYS) : 30;
   if (!Number.isFinite(sessionDays) || sessionDays <= 0) throw new Error("SESSION_DAYS must be a positive number");
+
+  const timeFormat = env.TIME_FORMAT || "24h";
+  if (timeFormat !== "12h" && timeFormat !== "24h") throw new Error("TIME_FORMAT must be 12h or 24h");
 
   let auth: AuthConfig | undefined;
   const passwordHash = env.SPINDLE_PASSWORD_HASH;
@@ -75,6 +81,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     trustProxy: env.TRUST_PROXY === "true",
     excludeBaselineWhenImported: env.EXCLUDE_BASELINE_WHEN_IMPORTED === "true",
     artistImages: env.ARTIST_IMAGES !== "false",
+    timeFormat,
     auth,
     cover,
     webDir: env.WEB_DIR,

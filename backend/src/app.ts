@@ -13,7 +13,7 @@ import { registerScrobble } from "./routes/scrobble.js";
 import { registerEntity } from "./routes/entity.js";
 import { registerShares } from "./routes/shares.js";
 import { registerAlbumTracks } from "./routes/album.js";
-import type { AuthConfig, CoverConfig } from "./config.js";
+import type { AuthConfig, CoverConfig, TimeFormat } from "./config.js";
 
 export interface Deps {
   statsDb: Database;
@@ -23,6 +23,7 @@ export interface Deps {
   defaultUser?: string;
   nowProvider?: () => number;
   trustProxy?: boolean;
+  timeFormat?: TimeFormat;
   auth?: AuthConfig;
   cover?: CoverConfig;
   webDir?: string;
@@ -33,12 +34,13 @@ export function buildApp(deps: Deps): FastifyInstance {
   const store = new EventStore(deps.statsDb);
   const cache = new MemoCache();
   const defaultUser = deps.defaultUser ?? "morose";
+  const timeFormat = deps.timeFormat ?? "24h";
 
   const now = deps.nowProvider ?? (() => Math.floor(Date.now() / 1000));
   if (deps.auth) {
-    registerAuth(app, deps.auth, now);
+    registerAuth(app, deps.auth, now, timeFormat);
   } else {
-    app.get("/api/auth/me", async () => ({ authenticated: true }));
+    app.get("/api/auth/me", async () => ({ authenticated: true, timeFormat }));
     app.post("/api/auth/logout", async () => ({ authenticated: true }));
   }
 

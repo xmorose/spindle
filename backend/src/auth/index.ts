@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import cookie from "@fastify/cookie";
 import { z } from "zod";
-import type { AuthConfig } from "../config.js";
+import type { AuthConfig, TimeFormat } from "../config.js";
 import { verifyPassword } from "./password.js";
 import { signSession, readSession } from "./session.js";
 import { LoginRateLimiter } from "./rate-limit.js";
@@ -12,7 +12,7 @@ const loginSchema = z.object({ password: z.string().min(1) });
 
 const OPEN_PATHS = new Set(["/health", "/ingest", "/api/auth/login", "/api/auth/logout", "/api/auth/me"]);
 
-export function registerAuth(app: FastifyInstance, cfg: AuthConfig, now: () => number): void {
+export function registerAuth(app: FastifyInstance, cfg: AuthConfig, now: () => number, timeFormat: TimeFormat): void {
   app.register(cookie);
   const limiter = new LoginRateLimiter(5, 15 * 60 * 1000, 50, 15 * 60 * 1000);
 
@@ -69,6 +69,6 @@ export function registerAuth(app: FastifyInstance, cfg: AuthConfig, now: () => n
 
   app.get("/api/auth/me", async (req) => {
     const token = req.cookies?.[SESSION_COOKIE];
-    return { authenticated: !!token && readSession(token, cfg.sessionSecret, now()) !== null };
+    return { authenticated: !!token && readSession(token, cfg.sessionSecret, now()) !== null, timeFormat };
   });
 }

@@ -39,7 +39,8 @@ export interface EntityDetail {
   image?: string | null;
   history: { day: number; plays: number }[]; related: RelatedTrack[];
 }
-export interface AuthStatus { authenticated: boolean; }
+export type TimeFormat = "12h" | "24h";
+export interface AuthStatus { authenticated: boolean; timeFormat?: TimeFormat; }
 export interface UsersResponse { users: string[]; default: string; }
 
 export type ShareKind = "track" | "album" | "queue";

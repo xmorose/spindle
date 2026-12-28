@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { api } from "@/api/client";
 import { useRangedResource } from "@/composables/useRangedResource";
 import { useCoverAccent } from "@/composables/useCoverAccent";
-import { formatNumber, formatDuration, cleanArtist } from "@/lib/format";
+import { formatNumber, formatDuration, formatHour, cleanArtist } from "@/lib/format";
 import { hourlyFromHeatmap, peakHour } from "@/lib/stats";
 import LineArea from "@/components/charts/LineArea.vue";
 import RadialClock from "@/components/charts/RadialClock.vue";
@@ -128,7 +128,7 @@ useCoverAccent(() => heroCover.value);
           <div class="flex flex-wrap items-center gap-x-8 gap-y-5">
             <RadialClock :hours="hourly" class="h-[210px] w-[210px] flex-none" />
             <div>
-              <div class="tabular text-5xl font-black leading-none tracking-tight" :style="{ color: 'var(--accent)' }">{{ String(peak).padStart(2, "0") }}:00</div>
+              <div class="tabular text-5xl font-black leading-none tracking-tight" :style="{ color: 'var(--accent)' }">{{ formatHour(peak) }}</div>
               <div class="label-sm mt-2.5">Peak listening</div>
             </div>
           </div>
