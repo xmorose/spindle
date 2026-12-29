@@ -28,7 +28,7 @@ export function registerAuth(app: FastifyInstance, cfg: AuthConfig, now: () => n
   }
 
   app.addHook("onRequest", async (req, reply) => {
-    const path = req.url.split("?")[0];
+    const path = req.routeOptions.url ?? "";
     if (OPEN_PATHS.has(path)) return;
     if (path.startsWith("/api/public/")) return;
     if (!path.startsWith("/api/")) return;
